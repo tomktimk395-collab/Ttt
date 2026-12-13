@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -96,13 +97,18 @@ class PilotAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
                 val typed = event.text.joinToString(" ").trim().take(180)
                 if (typed.isNotEmpty()) {
+                    val hintText = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        source?.hintText?.toString().orEmpty().take(60)
+                    } else {
+                        ""
+                    }
                     AccessibilityWatchBridge.appendOrCoalesceStep(
                         AccessibilityWatchStep(
                             actionType = ObservedUiActionType.INPUT_TEXT,
                             packageName = pkg,
                             appLabel = appLabel,
                             viewId = viewId,
-                            nodeText = source?.hintText?.toString().orEmpty().take(60),
+                            nodeText = hintText,
                             inputText = typed,
                             centerX = rect.centerX(),
                             centerY = rect.centerY()

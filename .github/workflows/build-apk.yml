@@ -36,11 +36,32 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK & licenses
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK & licenses (API 36 & 36.1)
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "build-tools;36.0.0" \
+            "platforms;android-36" \
+            "platforms;android-36.1"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Cache Robolectric runtime SDK jars
         uses: actions/cache@v4
@@ -50,12 +71,34 @@ jobs:
           restore-keys: |
             robolectric-sdk36-
 
+      - name: Pre-fetch Robolectric SDK 36 jar (avoid Maven Central 429)
+        run: |
+          ROBO_DIR="$HOME/.m2/repository/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7"
+          ROBO_JAR="$ROBO_DIR/android-all-instrumented-16-robolectric-13921718-i7.jar"
+          mkdir -p "$ROBO_DIR"
+          if [ ! -s "$ROBO_JAR" ]; then
+            curl -fL --retry 3 --retry-delay 5 \
+              "https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/android-all-instrumented-16-robolectric-13921718-i7.jar" \
+              -o "$ROBO_JAR" \
+            || curl -fL --retry 3 --retry-delay 5 \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7/android-all-instrumented-16-robolectric-13921718-i7.jar" \
+              -o "$ROBO_JAR" \
+            || rm -f "$ROBO_JAR"
+          fi
+          echo "ROBO_DIR=$ROBO_DIR" >> "$GITHUB_ENV"
+
       - name: Prepare Gradle wrapper, debug keystore, and env file
         run: |
-          chmod +x gradlew
+          if [ -f gradle/wrapper/gradle-wrapper.jar ] && [ -f gradlew ]; then
+            chmod +x gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+          fi
+
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
-              base64 --decode debug.keystore.base64 > debug.keystore
+              tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore
             else
               keytool -genkeypair -v -keystore debug.keystore \
                 -storepass android -alias androiddebugkey -keypass android \
@@ -63,15 +106,26 @@ jobs:
                 -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
+
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
 
       - name: Run Unit & Robolectric Tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: |
+          ROBO_JAR="$ROBO_DIR/android-all-instrumented-16-robolectric-13921718-i7.jar"
+          if [ -s "$ROBO_JAR" ]; then
+            export JAVA_TOOL_OPTIONS="-Drobolectric.offline=true -Drobolectric.dependency.dir=$ROBO_DIR"
+          fi
+          $GRADLE_CMD :app:testDebugUnitTest \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
+        run: |
+          $GRADLE_CMD :app:assembleDebug \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
@@ -102,7 +156,10 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease
+        run: |
+          $GRADLE_CMD :app:assembleRelease \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2
 
       - name: Upload Signed Release APK Artifact
         if: steps.release_signing.outputs.ready == 'true'
@@ -123,4 +180,5 @@ jobs:
           files: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
+          fail_on_unmatched_files: false
           generate_release_notes: true
