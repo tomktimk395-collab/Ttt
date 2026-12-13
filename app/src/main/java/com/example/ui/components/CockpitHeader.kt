@@ -6,17 +6,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
@@ -170,9 +173,11 @@ fun CockpitTopBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HeroCockpitCard(
     isOnline: Boolean,
+    onOpenManual: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val extraColors = LocalPilotExtraColors.current
@@ -186,17 +191,17 @@ fun HeroCockpitCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(168.dp)
+                .heightIn(min = 168.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_pilot_banner),
                 contentDescription = stringResource(R.string.cd_pilot_banner),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.matchParentSize()
             )
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
@@ -209,39 +214,76 @@ fun HeroCockpitCard(
 
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .heightIn(min = 168.dp)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    StatusChip(
-                        icon = Icons.Filled.AutoAwesome,
-                        label = stringResource(R.string.badge_gemini_priority),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    StatusChip(
-                        icon = if (isOnline) Icons.Filled.Wifi else Icons.Filled.WifiOff,
-                        label = if (isOnline) {
-                            stringResource(R.string.badge_network_online)
-                        } else {
-                            stringResource(R.string.badge_network_offline)
-                        },
-                        containerColor = if (isOnline) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
-                        } else {
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f)
-                        },
-                        contentColor = if (isOnline) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onTertiaryContainer
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatusChip(
+                            icon = Icons.Filled.AutoAwesome,
+                            label = stringResource(R.string.badge_gemini_priority),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        StatusChip(
+                            icon = if (isOnline) Icons.Filled.Wifi else Icons.Filled.WifiOff,
+                            label = if (isOnline) {
+                                stringResource(R.string.badge_network_online)
+                            } else {
+                                stringResource(R.string.badge_network_offline)
+                            },
+                            containerColor = if (isOnline) {
+                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f)
+                            } else {
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f)
+                            },
+                            contentColor = if (isOnline) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            }
+                        )
+                    }
+
+                    Surface(
+                        onClick = onOpenManual,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("open_manual_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                                contentDescription = stringResource(R.string.manual_dialog_title),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.btn_manual),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
-                    )
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Column {
                     Text(

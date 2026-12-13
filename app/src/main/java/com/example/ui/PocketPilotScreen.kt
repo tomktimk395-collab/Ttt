@@ -57,6 +57,7 @@ import com.example.ui.components.CommandDock
 import com.example.ui.components.DiagnosticsBottomSheet
 import com.example.ui.components.HeroCockpitCard
 import com.example.ui.components.HistoryBottomSheet
+import com.example.ui.components.ManualViewerDialog
 import com.example.ui.components.PlanResultSection
 import com.example.ui.components.QuickMissionsRow
 import com.example.ui.components.SaveWorkflowDialog
@@ -116,6 +117,7 @@ fun PocketPilotScreen(
     var showResearchSheet by rememberSaveable { mutableStateOf(false) }
     var showCloudSyncSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
+    var showManualDialog by rememberSaveable { mutableStateOf(false) }
     var showWeeklyGoalDialog by rememberSaveable { mutableStateOf(false) }
     var saveWorkflowTargetPlan by remember { mutableStateOf<PilotPlan?>(null) }
     var pendingVariableWorkflow by remember { mutableStateOf<Pair<SavedWorkflowEntity, Boolean>?>(null) }
@@ -299,7 +301,7 @@ fun PocketPilotScreen(
                                     )
                                 }
                             }
-                            item { HeroCockpitCard(isOnline = isOnline) }
+                            item { HeroCockpitCard(isOnline = isOnline, onOpenManual = { showManualDialog = true }) }
                             item {
                                 CommandDock(
                                     commandInput = commandInput,
@@ -441,7 +443,7 @@ fun PocketPilotScreen(
                             }
                         }
 
-                        item { HeroCockpitCard(isOnline = isOnline) }
+                        item { HeroCockpitCard(isOnline = isOnline, onOpenManual = { showManualDialog = true }) }
 
                         item {
                             CommandDock(
@@ -715,6 +717,13 @@ fun PocketPilotScreen(
             },
             onClear = { viewModel.clearResearchState() },
             onDismiss = { showResearchSheet = false }
+        )
+    }
+
+    if (showManualDialog) {
+        ManualViewerDialog(
+            isDarkTheme = isDarkTheme,
+            onDismiss = { showManualDialog = false }
         )
     }
 }

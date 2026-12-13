@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pocket Pilot — Official App Manual &amp; Walkthrough</title>
+  <link rel="icon" type="image/jpeg" href="assets/app_logo.jpg" />
+  <style>
+    :root {
+      --bg: #090f1c;
+      --surface: #0f172a;
+      --surface-variant: #172238;
+      --surface-elevated: #1e2b45;
+      --border: #2b3b5c;
+      --primary: #38bdf8;
+      --primary-container: #0c3b5e;
+      --on-primary-container: #bae6fd;
+      --secondary: #34d399;
+      --secondary-container: #0b4230;
+      --on-secondary-container: #a7f3d0;
+      --tertiary: #fbbf24;
+      --tertiary-container: #473208;
+      --on-tertiary-container: #fde68a;
+      --danger: #fb7185;
+      --danger-container: #541020;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --shadow: 0 18px 40px rgba(3, 7, 18, 0.55);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-variant: #e7eef8;
+      --surface-elevated: #f8fafc;
+      --border: #cbd5e1;
+      --primary: #0284c7;
+      --primary-container: #d6f0fd;
+      --on-primary-container: #063754;
+      --secondary: #059669;
+      --secondary-container: #d1fae5;
+      --on-secondary-container: #064e3b;
+      --tertiary: #d97706;
+      --tertiary-container: #fef3c7;
+      --on-tertiary-container: #78350f;
+      --danger: #e11d48;
+      --danger-container: #ffe4e6;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface-variant);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--primary);
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand img {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      justify-content: flex-end;
+      min-width: 240px;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      max-width: 320px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-variant);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .search-box input:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .btn-pill:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .btn-pill.primary {
+      background: var(--primary);
+      color: #042235;
+      border-color: transparent;
+    }
+
+    /* Layout */
+    .shell {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .toc-sidebar {
+      position: sticky;
+      top: 84px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .toc-heading {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin: 0 0 12px;
+    }
+
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .toc-list a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc-list a:hover,
+    .toc-list a.active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      text-decoration: none;
+    }
+
+    .toc-num {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--primary);
+      min-width: 20px;
+    }
+
+    .mobile-toc {
+      display: none;
+      margin-bottom: 18px;
+    }
+
+    .mobile-toc summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Hero Banner */
+    .hero {
+      position: relative;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      box-shadow: var(--shadow);
+      margin-bottom: 28px;
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.42;
+    }
+
+    .hero-scrim {
+      position: relative;
+      padding: 34px 28px;
+      background: linear-gradient(105deg, rgba(9, 15, 28, 0.96) 0%, rgba(15, 23, 42, 0.82) 55%, rgba(15, 23, 42, 0.58) 100%);
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .hero-logo-frame {
+      flex-shrink: 0;
+      width: 104px;
+      height: 104px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 12px 32px rgba(56, 189, 248, 0.25);
+      background: #090f1c;
+    }
+
+    .hero-logo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .hero-copy {
+      flex: 1;
+      min-width: 250px;
+      color: #f8fafc;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-primary {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .badge-secondary {
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+    }
+
+    .badge-tertiary {
+      background: var(--tertiary-container);
+      color: var(--on-tertiary-container);
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.65rem, 3vw, 2.35rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 0 18px;
+      color: #cbd5e1;
+      max-width: 68ch;
+      font-size: 0.98rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Sections */
+    .manual-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+
+    .section-kicker {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--primary);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.015em;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .card h3 {
+      margin: 0 0 6px;
+      font-size: 1.04rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    /* Walkthrough Showcase */
+    .walkthrough-item {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+      padding: 20px;
+      border-radius: var(--radius-md);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .walkthrough-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .screenshot-wrap {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      background: #090f1c;
+      cursor: zoom-in;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .screenshot-wrap:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+    }
+
+    .screenshot-wrap img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 9 / 16;
+      object-fit: cover;
+    }
+
+    .screenshot-caption {
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .steps-ol {
+      list-style: none;
+      padding: 0;
+      margin: 14px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .steps-ol li {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.92rem;
+    }
+
+    .step-dot {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 0.78rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      margin-top: 1px;
+    }
+
+    /* Callouts */
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: color-mix(in srgb, var(--primary-container) 36%, var(--surface-elevated));
+      padding: 14px 16px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      margin: 16px 0;
+      font-size: 0.92rem;
+    }
+
+    .callout.warn {
+      border-left-color: var(--tertiary);
+      background: color-mix(in srgb, var(--tertiary-container) 36%, var(--surface-elevated));
+    }
+
+    .callout.safe {
+      border-left-color: var(--secondary);
+      background: color-mix(in srgb, var(--secondary-container) 36%, var(--surface-elevated));
+    }
+
+    /* Action Table */
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--surface-variant);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .tag-auto { background: var(--primary-container); color: var(--on-primary-container); }
+    .tag-silent { background: var(--secondary-container); color: var(--on-secondary-container); }
+    .tag-impact { background: var(--danger-container); color: var(--danger); }
+
+    /* FAQ / Accordion */
+    details.faq {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    details.faq summary {
+      cursor: pointer;
+      padding: 14px 16px;
+      font-weight: 700;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details.faq summary::after {
+      content: "+";
+      font-size: 1.2rem;
+      color: var(--primary);
+    }
+
+    details.faq[open] summary::after {
+      content: "−";
+    }
+
+    details.faq .faq-body {
+      padding: 0 16px 16px;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(3, 7, 18, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-card {
+      max-width: 440px;
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .lightbox-card img {
+      width: 100%;
+      display: block;
+      max-height: 75vh;
+      object-fit: contain;
+      background: #090f1c;
+    }
+
+    .lightbox-bar {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .hidden-by-filter {
+      display: none !important;
+    }
+
+    .empty-search {
+      display: none;
+      text-align: center;
+      padding: 32px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-lg);
+      color: var(--text-muted);
+      margin-bottom: 24px;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      padding-top: 12px;
+    }
+
+    @media (max-width: 920px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+      .toc-sidebar {
+        display: none;
+      }
+      .mobile-toc {
+        display: block;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .walkthrough-item {
+        grid-template-columns: 1fr;
+      }
+      .screenshot-wrap {
+        max-width: 280px;
+        margin: 0 auto;
+      }
+      .manual-section {
+        padding: 18px;
+      }
+      .hero-scrim {
+        padding: 24px 18px;
+      }
+    }
+
+    @media print {
+      .topbar, .toc-sidebar, .mobile-toc, .lightbox {
+        display: none !important;
+      }
+      .shell {
+        display: block;
+        padding: 0;
+      }
+      .manual-section, .walkthrough-item {
+        break-inside: avoid;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="assets/app_logo.jpg" alt="Pocket Pilot App Logo" />
+        <div>
+          <p class="brand-title">Pocket Pilot Manual</p>
+          <div class="brand-sub">Gemini Priority Autopilot • User Guide</div>
+        </div>
+      </div>
+      <div class="topbar-controls">
+        <div class="search-box">
+          <input id="manualSearch" type="search" placeholder="Search features, steps, FAQs…" aria-label="Search manual" />
+        </div>
+        <button id="themeToggleBtn" class="btn-pill" type="button" aria-label="Toggle dark or light theme">☀ Light</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="toc-sidebar" aria-label="Table of Contents">
+      <p class="toc-heading">Flight Manual Index</p>
+      <ul class="toc-list">
+        <li><a href="#overview"><span class="toc-num">01</span> Overview &amp; AI Priority</a></li>
+        <li><a href="#walkthrough"><span class="toc-num">02</span> App Walkthrough</a></li>
+        <li><a href="#researcher"><span class="toc-num">03</span> Task Researcher</a></li>
+        <li><a href="#watch-learn"><span class="toc-num">04</span> Watch &amp; Learn</a></li>
+        <li><a href="#actions"><span class="toc-num">05</span> Action Types &amp; Apps</a></li>
+        <li><a href="#workflows"><span class="toc-num">06</span> TextNow &amp; Routines</a></li>
+        <li><a href="#surfaces"><span class="toc-num">07</span> Widgets, Sync &amp; Tools</a></li>
+        <li><a href="#faq"><span class="toc-num">08</span> Troubleshooting &amp; FAQ</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <details class="mobile-toc">
+        <summary><span>Manual Sections</span><span>☰</span></summary>
+        <ul class="toc-list" style="margin-top: 10px;">
+          <li><a href="#overview"><span class="toc-num">01</span> Overview &amp; AI Priority</a></li>
+          <li><a href="#walkthrough"><span class="toc-num">02</span> App Walkthrough</a></li>
+          <li><a href="#researcher"><span class="toc-num">03</span> Task Researcher</a></li>
+          <li><a href="#watch-learn"><span class="toc-num">04</span> Watch &amp; Learn</a></li>
+          <li><a href="#actions"><span class="toc-num">05</span> Action Types &amp; Apps</a></li>
+          <li><a href="#workflows"><span class="toc-num">06</span> TextNow &amp; Routines</a></li>
+          <li><a href="#surfaces"><span class="toc-num">07</span> Widgets, Sync &amp; Tools</a></li>
+          <li><a href="#faq"><span class="toc-num">08</span> Troubleshooting &amp; FAQ</a></li>
+        </ul>
+      </details>
+
+      <!-- HERO -->
+      <section class="hero" id="top">
+        <img class="hero-bg" src="assets/hero_banner.jpg" alt="Pocket Pilot radar cockpit art" />
+        <div class="hero-scrim">
+          <div class="hero-logo-frame">
+            <img src="assets/app_logo.jpg" alt="Pocket Pilot Logo" />
+          </div>
+          <div class="hero-copy">
+            <div class="badges">
+              <span class="badge badge-primary">Gemini 4 Hydrogen Priority</span>
+              <span class="badge badge-secondary">Google Search Grounded</span>
+              <span class="badge badge-tertiary">Android 7.0 – 16 Ready</span>
+            </div>
+            <h1>Pocket Pilot Official User Manual</h1>
+            <p>
+              Command your Android device with natural language, screenshots, voice, Accessibility macro recording,
+              and live self-healing web research. Everything you need to build, edit, replay, and sync multi-step
+              device workflows safely.
+            </p>
+            <div class="hero-actions">
+              <a class="btn-pill primary" href="#walkthrough">Start Visual Walkthrough →</a>
+              <a class="btn-pill" href="#actions">Browse 15 Action Types</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="emptySearchBanner" class="empty-search">
+        No manual sections matched your filter. Try clearing the search box or searching for <code>alarm</code>, <code>watch</code>, <code>research</code>, or <code>TextNow</code>.
+      </div>
+
+      <!-- 01 OVERVIEW -->
+      <section class="manual-section searchable" id="overview" data-keywords="gemini 4 hydrogen flash lite offline fallback priority architecture">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 01</span>
+            <h2>Overview &amp; Gemini Priority Engine</h2>
+          </div>
+          <span class="badge badge-primary">AI-First Architecture</span>
+        </div>
+
+        <p>
+          Pocket Pilot converts everyday goals—like <em>“Set a 7:30 AM alarm, open Spotify, and text Alex I’m on my way”</em>—into
+          an interactive, editable <strong>Flight Plan</strong> backed by real Android Intents and safe system actions.
+        </p>
+
+        <div class="grid-3" style="margin-top: 16px;">
+          <div class="card">
+            <h3>1. Gemini 4 Hydrogen</h3>
+            <p>Primary streaming planner via Firebase AI Logic with structured JSON schema output and multimodal image vision.</p>
+          </div>
+          <div class="card">
+            <h3>2. Gemini 3.5 Flash-Lite</h3>
+            <p>Automatic fast failover whenever the primary model hits quota, high demand, or a 10s latency timeout.</p>
+          </div>
+          <div class="card">
+            <h3>3. Offline &amp; Replay</h3>
+            <p>Explicit on-device fallback button if offline, plus <strong>0 ms Cached Replay</strong> for any saved mission in Room.</p>
+          </div>
+        </div>
+
+        <div class="callout safe">
+          <strong>Privacy &amp; Safety First:</strong> Gemini never runs hidden background clicks. Every plan can be inspected,
+          edited inline, reordered, or toggled step-by-step, and high-impact actions (calls, SMS, emails, sharing) trigger a
+          Pre-Flight Safety Confirmation sheet before launching.
+        </div>
+      </section>
+
+      <!-- 02 WALKTHROUGH -->
+      <section class="manual-section searchable" id="walkthrough" data-keywords="walkthrough screenshots cockpit command dock flight plan guided queue run all edit steps refine tts">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 02</span>
+            <h2>Interactive App Walkthrough</h2>
+          </div>
+          <span class="badge badge-secondary">Tap Any Screenshot to Zoom</span>
+        </div>
+
+        <!-- Step 1: Cockpit Home -->
+        <article class="walkthrough-item">
+          <div class="screenshot-wrap" data-caption="Cockpit Home &amp; Command Dock">
+            <img src="assets/screenshot_cockpit_home.jpg" alt="Pocket Pilot Cockpit Home Screenshot" />
+            <div class="screenshot-caption"><span>Screen 1: Cockpit Home</span><span>Zoom ⤢</span></div>
+          </div>
+          <div>
+            <h3>Part A — Cockpit Home &amp; Command Dock</h3>
+            <p>Your launchpad for issuing voice, text, photo, watched, or web-researched tasks.</p>
+            <ol class="steps-ol">
+              <li><span class="step-dot">1</span><div><strong>Top Bar Utilities:</strong> Access <em>Cloud Sync</em> (Google Sign-In), <em>Diagnostics</em> (model latency &amp; App Check health), <em>Mission History</em> badge, and <em>Dark/Light Theme</em> toggle.</div></li>
+              <li><span class="step-dot">2</span><div><strong>Command Dock Input:</strong> Type any natural-language task or tap <strong>Speak</strong> to dictate hands-free via Android speech recognition.</div></li>
+              <li><span class="step-dot">3</span><div><strong>Screenshot / Photo-to-Action:</strong> Tap <strong>Photo</strong> to pick a flight confirmation, restaurant address, or flyer via the zero-permission Photo Picker—Gemini extracts calendar, map, or email steps automatically.</div></li>
+              <li><span class="step-dot">4</span><div><strong>Studio Launchers &amp; Missions:</strong> Open <strong>Watch</strong> (Accessibility recorder) or <strong>Research</strong> (web-search loop), or tap 1-tap <em>Quick Missions</em> and <em>TextNow Workflows</em> below.</div></li>
+            </ol>
+          </div>
+        </article>
+
+        <!-- Step 2: Flight Plan -->
+        <article class="walkthrough-item">
+          <div class="screenshot-wrap" data-caption="Active Flight Plan &amp; Guided Co-Pilot Queue">
+            <img src="assets/screenshot_flight_plan.jpg" alt="Pocket Pilot Active Flight Plan Screenshot" />
+            <div class="screenshot-caption"><span>Screen 2: Flight Plan</span><span>Zoom ⤢</span></div>
+          </div>
+          <div>
+            <h3>Part B — Flight Plan &amp; Guided Co-Pilot Queue</h3>
+            <p>Review, customize, chain, and execute multi-step Android intents without losing your place.</p>
+            <ol class="steps-ol">
+              <li><span class="step-dot">1</span><div><strong>Guided “Run All” Queue:</strong> Silent in-app steps (<code>Briefing</code>, <code>Clipboard</code>) run instantly. When an external app opens (Clock, Maps, Gmail), Pocket Pilot pauses and greets you with <em>“Ready for Step 2 of N”</em> when you return.</div></li>
+              <li><span class="step-dot">2</span><div><strong>Inline Step Editor &amp; Controls:</strong> Tap the pencil icon on any step card to edit times, recipients, URLs, or text; use ↑/↓ arrows to reorder; toggle steps on/off; or fix Gemini-flagged missing info chips.</div></li>
+              <li><span class="step-dot">3</span><div><strong>Workflow Chaining:</strong> Output from Step 1 (e.g., an AI-drafted summary) automatically flows into subsequent <code>COPY_TO_CLIPBOARD</code> or <code>SHARE_TEXT</code> steps.</div></li>
+              <li><span class="step-dot">4</span><div><strong>Refine Plan &amp; Read Aloud:</strong> Use the <em>Refine Plan</em> bar to modify the active plan conversationally (e.g. <em>“Move alarm to 6:45 AM”</em>), tap <strong>Read Aloud</strong> for TTS audio, or <strong>Save Workflow</strong> with custom <code>{variables}</code>.</div></li>
+            </ol>
+          </div>
+        </article>
+      </section>
+
+      <!-- 03 TASK RESEARCHER -->
+      <section class="manual-section searchable" id="researcher" data-keywords="task researcher google search grounding self healing retry rewrite failure diagnosis citations">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 03</span>
+            <h2>Task Researcher (Web Search &amp; Self-Healing Loop)</h2>
+          </div>
+          <span class="badge badge-primary">Auto-Remediating Agent</span>
+        </div>
+
+        <article class="walkthrough-item" style="margin-bottom: 0;">
+          <div class="screenshot-wrap" data-caption="Task Researcher Self-Healing Loop">
+            <img src="assets/screenshot_task_researcher.jpg" alt="Pocket Pilot Task Researcher Screenshot" />
+            <div class="screenshot-caption"><span>Screen 3: Task Researcher</span><span>Zoom ⤢</span></div>
+          </div>
+          <div>
+            <h3>Research → Build → Attempt → Re-Research on Failure</h3>
+            <p>Built for advanced or unfamiliar tasks where static plans aren’t enough.</p>
+            <ol class="steps-ol">
+              <li><span class="step-dot">1</span><div><strong>Live Google Search Grounding:</strong> Gemini queries the web in real time for current URLs, Android Settings paths, and tool guides, displaying clickable web citation chips right inside the sheet.</div></li>
+              <li><span class="step-dot">2</span><div><strong>Automated Execution Diagnosis:</strong> Pocket Pilot validates every generated step—checking for invalid URLs, uninstalled app packages, or missing parameters—and runs safe steps automatically.</div></li>
+              <li><span class="step-dot">3</span><div><strong>Self-Healing Retry Loop (2x / 3x / 5x):</strong> If Attempt #1 fails (for example, an app isn’t installed), Task Researcher performs <em>remediation web research</em> to locate a working web URL or system intent fallback, rewrites the workflow, and retries automatically.</div></li>
+              <li><span class="step-dot">4</span><div><strong>External App Failure Feedback:</strong> If an external app showed a 404 or missing menu after launch, type what went wrong into the bottom <em>“Fix &amp; Retry”</em> bar so Gemini researches a better route immediately.</div></li>
+            </ol>
+          </div>
+        </article>
+      </section>
+
+      <!-- 04 WATCH & LEARN -->
+      <section class="manual-section searchable" id="watch-learn" data-keywords="watch and learn accessibility service macro recorder replay ui taps password skip">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 04</span>
+            <h2>Watch &amp; Learn (Accessibility Macro Studio)</h2>
+          </div>
+          <span class="badge badge-tertiary">User-Triggered Recording</span>
+        </div>
+
+        <article class="walkthrough-item" style="margin-bottom: 0;">
+          <div class="screenshot-wrap" data-caption="Watch &amp; Learn Accessibility Studio">
+            <img src="assets/screenshot_watch_learn.jpg" alt="Pocket Pilot Watch and Learn Screenshot" />
+            <div class="screenshot-caption"><span>Screen 4: Watch &amp; Learn</span><span>Zoom ⤢</span></div>
+          </div>
+          <div>
+            <h3>Copy Repetitive Multi-App Routines Safely</h3>
+            <p>Teach Pocket Pilot repetitive workflows simply by performing them once while Watch Mode is active.</p>
+            <ol class="steps-ol">
+              <li><span class="step-dot">1</span><div><strong>Enable Accessibility Watch:</strong> Tap <em>Open Accessibility Settings</em> and toggle on <strong>Pocket Pilot Watch &amp; Learn</strong>. Recording only runs when you explicitly press <strong>Start Watch Mode</strong>.</div></li>
+              <li><span class="step-dot">2</span><div><strong>Live Trace Capture:</strong> Records app switches, button taps, non-password text inputs (password fields are automatically skipped), scrolls, clipboard copies, and optional screenshots frames.</div></li>
+              <li><span class="step-dot">3</span><div><strong>Exact Replay or Smart Generalization:</strong> Tap <strong>Replay Steps</strong> to execute the Accessibility UI macro directly, <strong>Save UI Macro</strong> to pin it locally, or <strong>Learn Workflow with Gemini</strong> to convert the trace into a clean Flight Plan.</div></li>
+              <li><span class="step-dot">4</span><div><strong>Frequent Action Patterns:</strong> Pocket Pilot detects repeated missions in your Room history and suggests 1-tap shortcuts automatically.</div></li>
+            </ol>
+          </div>
+        </article>
+      </section>
+
+      <!-- 05 ACTIONS & QUERIES -->
+      <section class="manual-section searchable" id="actions" data-keywords="actions intent alarm timer maps search url email sms dialer calendar settings camera share clipboard launch app briefing curated queries">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 05</span>
+            <h2>Supported Action Types &amp; Curated Apps</h2>
+          </div>
+          <span class="badge badge-secondary">15 Native Capabilities</span>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Action Type</th>
+                <th>Behavior &amp; Android Intent</th>
+                <th>Queue Mode</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>SET_ALARM</code></td><td>Sets Clock alarm (<code>ACTION_SET_ALARM</code>) with hour, minute &amp; label.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>SET_TIMER</code></td><td>Starts countdown timer (<code>ACTION_SET_TIMER</code>) in seconds/minutes.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>OPEN_MAP</code></td><td>Launches Google Maps navigation/search via <code>geo:0,0?q=</code> URI.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>WEB_SEARCH</code></td><td>Runs web search via default browser or search handler.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>OPEN_URL</code></td><td>Opens verified <code>https://</code> destination directly in browser.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>CREATE_CALENDAR_EVENT</code></td><td>Pre-fills Calendar event title, location, and start time.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>OPEN_SETTINGS</code></td><td>Jumps directly to Wi-Fi, Bluetooth, Notifications, Developer, or Display settings.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>OPEN_CAMERA</code></td><td>Launches device camera for photo capture.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>LAUNCH_APP</code></td><td>Resolves package via Curated App Registry and opens app.</td><td><span class="tag tag-auto">Guided Step</span></td></tr>
+              <tr><td><code>COPY_TO_CLIPBOARD</code></td><td>Copies drafted text or template (supports chained previous step output).</td><td><span class="tag tag-silent">Auto-Silent</span></td></tr>
+              <tr><td><code>ANSWER_ONLY</code></td><td>Displays AI summary/briefing card + optional TTS Read Aloud.</td><td><span class="tag tag-silent">Auto-Silent</span></td></tr>
+              <tr><td><code>DRAFT_EMAIL</code></td><td>Pre-fills recipient, subject, and body in Gmail/Email app.</td><td><span class="tag tag-impact">Safety Confirm</span></td></tr>
+              <tr><td><code>DRAFT_SMS</code></td><td>Pre-fills SMS message recipient &amp; body without auto-sending.</td><td><span class="tag tag-impact">Safety Confirm</span></td></tr>
+              <tr><td><code>DIAL_NUMBER</code></td><td>Opens phone dialer pre-filled with target number (<code>ACTION_DIAL</code>).</td><td><span class="tag tag-impact">Safety Confirm</span></td></tr>
+              <tr><td><code>SHARE_TEXT</code></td><td>Opens Android system share sheet with chained or custom text.</td><td><span class="tag tag-impact">Safety Confirm</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout" style="margin-top: 18px;">
+          <strong>Curated <code>&lt;queries&gt;</code> App Registry:</strong> Pocket Pilot resolves human app names cleanly without broad package-scanning permissions:
+          <strong>TextNow</strong>, <strong>WhatsApp</strong>, <strong>Spotify</strong>, <strong>YouTube</strong>, <strong>Gmail</strong>, <strong>Google Maps</strong>, <strong>Slack</strong>, <strong>Notion</strong>, <strong>Google Clock</strong>, and <strong>Google Calendar</strong>.
+        </div>
+      </section>
+
+      <!-- 06 TEXTNOW & WORKFLOWS -->
+      <section class="manual-section searchable" id="workflows" data-keywords="textnow point workflows streak tracker weekly goal custom workflows variables placeholder workmanager notification reminder">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 06</span>
+            <h2>Custom Workflows, Reminders &amp; TextNow Tracker</h2>
+          </div>
+          <span class="badge badge-tertiary">Play-Compliant Manual Routines</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Saved Workflows &amp; Variables</h3>
+            <p>
+              Save any Gemini plan or researched workflow into Room with a custom title, category, and dynamic placeholders like
+              <code>{destination}</code> or <code>{minutes}</code>. Tap <strong>Run Cached</strong> for instant 0 ms execution or
+              <strong>Re-plan</strong> to refresh with Gemini.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Scheduled Daily Reminders</h3>
+            <p>
+              Attach an optional daily time when saving a workflow. Pocket Pilot schedules a WorkManager notification
+              (requesting <code>POST_NOTIFICATIONS</code> only on Android 13+ when enabled) that launches straight into that routine.
+            </p>
+          </div>
+          <div class="card">
+            <h3>TextNow Point Workflows</h3>
+            <p>
+              Pre-built user-led checklists for Daily Check-In Prep, Ad-Free Offer Windows, Referral Sharing, and Wi-Fi Calling
+              Health Checks—designed strictly as manual user aids with zero automated ad clicking.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Streak &amp; Weekly Point Goal</h3>
+            <p>
+              Log daily check-ins, offer sessions, and referral milestones locally in Room to watch your daily streak and
+              weekly progress bar climb toward your customizable target.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07 SURFACES & CLOUD -->
+      <section class="manual-section searchable" id="surfaces" data-keywords="share sheet widget glance quick settings tile shortcuts google sign in firestore cloud sync diagnostics tablet list detail">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 07</span>
+            <h2>Quick Surfaces, Cloud Sync &amp; Diagnostics</h2>
+          </div>
+          <span class="badge badge-primary">System Integrations</span>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <h3>Share Sheet Target</h3>
+            <p>Share any URL, address, or text from Chrome or Messages straight to Pocket Pilot via <code>ACTION_SEND</code> to turn it into actions.</p>
+          </div>
+          <div class="card">
+            <h3>Widget, Tile &amp; Shortcuts</h3>
+            <p>Add the Home Screen Glance Widget, tap the Quick Settings <strong>Voice Pilot</strong> tile, or long-press the app icon for top 3 routines.</p>
+          </div>
+          <div class="card">
+            <h3>Optional Cloud Sync</h3>
+            <p>Sign in with Google (<code>CredentialManager</code>) inside the Cloud drawer to back up saved workflows, history, and TextNow logs to Firestore.</p>
+          </div>
+          <div class="card">
+            <h3>Execution Diagnostics</h3>
+            <p>Inspect active Gemini model, Time-To-First-Token (TTFT), App Check status, network state, and detected curated apps in real time.</p>
+          </div>
+          <div class="card">
+            <h3>Tablet &amp; Foldable Layout</h3>
+            <p>On screens ≥ 840 dp wide, Pocket Pilot switches to a side-by-side cockpit keeping controls on the left and Flight Plan pinned on the right.</p>
+          </div>
+          <div class="card">
+            <h3>Full Room Serialization</h3>
+            <p>Every plan’s JSON steps and execution outcomes are saved locally so past missions replay reliably offline.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 08 FAQ -->
+      <section class="manual-section searchable" id="faq" data-keywords="faq troubleshooting offline fallback accessibility stops working safety dialog permission">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">Section 08</span>
+            <h2>Troubleshooting &amp; FAQ</h2>
+          </div>
+          <span class="badge badge-secondary">Quick Answers</span>
+        </div>
+
+        <details class="faq" open>
+          <summary>Why did Run All pause after opening Clock or Maps?</summary>
+          <div class="faq-body">
+            Android only lets one Activity occupy the screen at a time. Pocket Pilot’s Guided Co-Pilot Queue intentionally pauses
+            after launching an external app and resumes automatically with a <strong>Continue / Skip</strong> prompt as soon as you switch back.
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary>What happens if Gemini AI is slow or I lose internet?</summary>
+          <div class="faq-body">
+            Pocket Pilot first tries <strong>Gemini 4 Hydrogen</strong>, automatically fails over to <strong>Gemini 3.5 Flash-Lite</strong>
+            on timeouts/transient errors, and—if the device is completely offline—offers a 1-tap <strong>Use Offline Fallback</strong> button or instant replay of cached Room workflows.
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary>What should I do if Task Researcher builds a step for an app I haven’t installed?</summary>
+          <div class="faq-body">
+            Task Researcher checks whether target packages can launch. If an app is missing, it automatically marks the attempt failed,
+            runs remediation Google Search to discover a working web URL or Android alternative, and rewrites the workflow. You can also describe any issue in the <em>“Fix &amp; Retry”</em> bar.
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary>Does Watch &amp; Learn record passwords or sensitive fields?</summary>
+          <div class="faq-body">
+            No. <code>PilotAccessibilityService</code> only captures events while you explicitly turn Watch Mode ON, and Android password inputs (<code>isPassword</code>) are automatically masked/skipped.
+          </div>
+        </details>
+      </section>
+
+      <footer>
+        Pocket Pilot App Manual • Built for Android (Package: <code>com.aistudio.pocketpilot.k7m3vx</code>) • Midnight &amp; Daylight Cockpit Edition
+      </footer>
+    </main>
+  </div>
+
+  <!-- Screenshot Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot Preview">
+    <div class="lightbox-card">
+      <img id="lightboxImg" src="" alt="Expanded Screenshot" />
+      <div class="lightbox-bar">
+        <span id="lightboxCaption" style="font-weight: 700; font-size: 0.92rem;"></span>
+        <button id="lightboxClose" class="btn-pill" type="button">Close ✕</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const themeBtn = document.getElementById("themeToggleBtn");
+      const searchInput = document.getElementById("manualSearch");
+      const sections = Array.from(document.querySelectorAll(".searchable"));
+      const emptyBanner = document.getElementById("emptySearchBanner");
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImg = document.getElementById("lightboxImg");
+      const lightboxCaption = document.getElementById("lightboxCaption");
+      const lightboxClose = document.getElementById("lightboxClose");
+
+      function updateThemeLabel() {
+        const isDark = root.getAttribute("data-theme") !== "light";
+        themeBtn.textContent = isDark ? "☀ Light" : "☾ Dark";
+      }
+
+      themeBtn.addEventListener("click", function () {
+        const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+        root.setAttribute("data-theme", next);
+        updateThemeLabel();
+      });
+      updateThemeLabel();
+
+      searchInput.addEventListener("input", function () {
+        const q = searchInput.value.trim().toLowerCase();
+        let visibleCount = 0;
+        sections.forEach(function (sec) {
+          const text = (sec.textContent + " " + (sec.dataset.keywords || "")).toLowerCase();
+          const match = !q || text.includes(q);
+          sec.classList.toggle("hidden-by-filter", !match);
+          if (match) visibleCount++;
+        });
+        emptyBanner.style.display = visibleCount === 0 ? "block" : "none";
+      });
+
+      document.querySelectorAll(".screenshot-wrap").forEach(function (wrap) {
+        wrap.addEventListener("click", function () {
+          const img = wrap.querySelector("img");
+          if (!img) return;
+          lightboxImg.src = img.getAttribute("src");
+          lightboxImg.alt = img.getAttribute("alt") || "Screenshot";
+          lightboxCaption.textContent = wrap.dataset.caption || "Pocket Pilot Screenshot";
+          lightbox.classList.add("open");
+        });
+      });
+
+      function closeLightbox() {
+        lightbox.classList.remove("open");
+      }
+
+      lightboxClose.addEventListener("click", closeLightbox);
+      lightbox.addEventListener("click", function (e) {
+        if (e.target === lightbox) closeLightbox();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeLightbox();
+      });
+    })();
+  </script>
+</body>
+</html>

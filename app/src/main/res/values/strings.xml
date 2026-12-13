@@ -45,4 +45,6 @@
     <string name="accessibility_service_description">Watches your taps, typed non-password text, and app switches while Watch Mode is active so Pocket Pilot can copy and replay repetitive workflows.</string>
     <string name="btn_research">Research</string>
     <string name="task_research_title">Task Researcher</string>
+    <string name="btn_manual">Manual</string>
+    <string name="manual_dialog_title">Pocket Pilot Manual</string>
 </resources>
