@@ -111,6 +111,7 @@ fun PlanResultSection(
     onSaveWorkflowClick: (PilotPlan) -> Unit,
     onSpeakBriefing: (String) -> Unit,
     onStopSpeaking: () -> Unit,
+    onConfigureFirebase: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var editingStep by remember { mutableStateOf<PilotActionStep?>(null) }
@@ -132,7 +133,8 @@ fun PlanResultSection(
             is PilotUiState.Error -> GeminiErrorCard(
                 state = uiState,
                 onRetryGemini = { onRetryGemini(uiState.prompt) },
-                onUseOfflineFallback = { onUseOfflineFallback(uiState.prompt) }
+                onUseOfflineFallback = { onUseOfflineFallback(uiState.prompt) },
+                onConfigureFirebase = onConfigureFirebase
             )
             is PilotUiState.Success -> {
                 val plan = uiState.plan
@@ -330,7 +332,8 @@ private fun PlanningProgressCard(
 private fun GeminiErrorCard(
     state: PilotUiState.Error,
     onRetryGemini: () -> Unit,
-    onUseOfflineFallback: () -> Unit
+    onUseOfflineFallback: () -> Unit,
+    onConfigureFirebase: () -> Unit
 ) {
     Surface(
         modifier = Modifier
@@ -399,6 +402,22 @@ private fun GeminiErrorCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+            }
+            if (state.isMissingFirebaseConfig) {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onConfigureFirebase,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("configure_firebase_button")
+                ) {
+                    Text(
+                        text = "Configure Firebase (Paste google-services.json)",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             }
         }

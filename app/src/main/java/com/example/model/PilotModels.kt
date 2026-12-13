@@ -79,7 +79,8 @@ sealed interface PilotUiState {
     data class Error(
         val prompt: String,
         val message: String,
-        val canOfferOfflineFallback: Boolean
+        val canOfferOfflineFallback: Boolean,
+        val isMissingFirebaseConfig: Boolean = false
     ) : PilotUiState
 }
 

@@ -55,6 +55,7 @@ import com.example.ui.components.CloudSyncBottomSheet
 import com.example.ui.components.CockpitTopBar
 import com.example.ui.components.CommandDock
 import com.example.ui.components.DiagnosticsBottomSheet
+import com.example.ui.components.FirebaseConfigDialog
 import com.example.ui.components.HeroCockpitCard
 import com.example.ui.components.HistoryBottomSheet
 import com.example.ui.components.ManualViewerDialog
@@ -118,6 +119,7 @@ fun PocketPilotScreen(
     var showCloudSyncSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
     var showManualDialog by rememberSaveable { mutableStateOf(false) }
+    var showFirebaseConfigDialog by rememberSaveable { mutableStateOf(false) }
     var showWeeklyGoalDialog by rememberSaveable { mutableStateOf(false) }
     var saveWorkflowTargetPlan by remember { mutableStateOf<PilotPlan?>(null) }
     var pendingVariableWorkflow by remember { mutableStateOf<Pair<SavedWorkflowEntity, Boolean>?>(null) }
@@ -400,7 +402,8 @@ fun PocketPilotScreen(
                                     onMoveStep = { id, dir -> viewModel.moveStep(id, dir) },
                                     onSaveWorkflowClick = { plan -> saveWorkflowTargetPlan = plan },
                                     onSpeakBriefing = { txt -> viewModel.speakBriefing(txt) },
-                                    onStopSpeaking = { viewModel.stopSpeaking() }
+                                    onStopSpeaking = { viewModel.stopSpeaking() },
+                                    onConfigureFirebase = { showFirebaseConfigDialog = true }
                                 )
                             }
                         }
@@ -539,7 +542,8 @@ fun PocketPilotScreen(
                                 onMoveStep = { id, dir -> viewModel.moveStep(id, dir) },
                                 onSaveWorkflowClick = { plan -> saveWorkflowTargetPlan = plan },
                                 onSpeakBriefing = { txt -> viewModel.speakBriefing(txt) },
-                                onStopSpeaking = { viewModel.stopSpeaking() }
+                                onStopSpeaking = { viewModel.stopSpeaking() },
+                                onConfigureFirebase = { showFirebaseConfigDialog = true }
                             )
                         }
                     }
@@ -577,7 +581,19 @@ fun PocketPilotScreen(
     if (showDiagnosticsSheet) {
         DiagnosticsBottomSheet(
             telemetry = telemetry,
+            onOpenFirebaseConfig = {
+                showDiagnosticsSheet = false
+                showFirebaseConfigDialog = true
+            },
             onDismiss = { showDiagnosticsSheet = false }
+        )
+    }
+
+    if (showFirebaseConfigDialog) {
+        FirebaseConfigDialog(
+            onSaveJson = { rawJson -> viewModel.configureFirebaseFromJson(rawJson) },
+            onSaveManual = { proj, appId, key -> viewModel.configureFirebaseManual(proj, appId, key) },
+            onDismiss = { showFirebaseConfigDialog = false }
         )
     }
 

@@ -16,6 +16,8 @@ import com.example.ai.TaskResearchEngine
 import com.example.ai.TaskResearchState
 import com.example.ai.ensureFirebaseInitialized
 import com.example.ai.isFirebaseInitialized
+import com.example.ai.saveAndInitializeFirebaseFromJson
+import com.example.ai.saveAndInitializeFirebaseManual
 import com.example.data.FirestoreSyncRepository
 import com.example.data.MissionHistoryEntity
 import com.example.data.NetworkMonitor
@@ -212,7 +214,8 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
                     prompt = effectivePrompt,
                     message = MISSING_FIREBASE_CONFIG_MESSAGE,
                     canFallback = true,
-                    error = IllegalStateException("Default FirebaseApp is not initialized.")
+                    error = IllegalStateException("Default FirebaseApp is not initialized."),
+                    isMissingFirebaseConfig = true
                 )
                 return@launch
             }
@@ -264,7 +267,8 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
                     prompt = clean,
                     message = MISSING_FIREBASE_CONFIG_MESSAGE,
                     canFallback = true,
-                    error = IllegalStateException("Default FirebaseApp is not initialized.")
+                    error = IllegalStateException("Default FirebaseApp is not initialized."),
+                    isMissingFirebaseConfig = true
                 )
                 return@launch
             }
@@ -927,7 +931,8 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
                     prompt = demoPrompt,
                     message = MISSING_FIREBASE_CONFIG_MESSAGE,
                     canFallback = true,
-                    error = IllegalStateException("Default FirebaseApp is not initialized.")
+                    error = IllegalStateException("Default FirebaseApp is not initialized."),
+                    isMissingFirebaseConfig = true
                 )
                 return@launch
             }
@@ -992,15 +997,48 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         prompt: String,
         message: String,
         canFallback: Boolean,
-        error: Throwable
+        error: Throwable,
+        isMissingFirebaseConfig: Boolean = false
     ) {
         Log.e(TAG, "Gemini planning failed: $message", error)
         _telemetry.value = _telemetry.value.copy(lastError = message)
         _uiState.value = PilotUiState.Error(
             prompt = prompt,
             message = message,
-            canOfferOfflineFallback = canFallback
+            canOfferOfflineFallback = canFallback,
+            isMissingFirebaseConfig = isMissingFirebaseConfig
         )
+    }
+
+    fun configureFirebaseFromJson(rawJson: String): Result<Unit> {
+        val res = saveAndInitializeFirebaseFromJson(getApplication(), rawJson)
+        syncFirebaseTelemetryStatus()
+        if (res.isSuccess) {
+            refreshAuthState()
+            val pendingErr = _uiState.value as? PilotUiState.Error
+            if (pendingErr != null && pendingErr.isMissingFirebaseConfig) {
+                submitCommand(pendingErr.prompt)
+            }
+        }
+        return res
+    }
+
+    fun configureFirebaseManual(projectId: String, appId: String, apiKey: String): Result<Unit> {
+        val res = saveAndInitializeFirebaseManual(
+            context = getApplication(),
+            projectId = projectId,
+            appId = appId,
+            apiKey = apiKey
+        )
+        syncFirebaseTelemetryStatus()
+        if (res.isSuccess) {
+            refreshAuthState()
+            val pendingErr = _uiState.value as? PilotUiState.Error
+            if (pendingErr != null && pendingErr.isMissingFirebaseConfig) {
+                submitCommand(pendingErr.prompt)
+            }
+        }
+        return res
     }
 
     private suspend fun recordHistory(plan: PilotPlan) {

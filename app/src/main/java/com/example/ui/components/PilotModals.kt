@@ -209,6 +209,7 @@ fun CloudSyncBottomSheet(
 @Composable
 fun DiagnosticsBottomSheet(
     telemetry: TelemetrySnapshot,
+    onOpenFirebaseConfig: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val extraColors = LocalPilotExtraColors.current
@@ -262,6 +263,19 @@ fun DiagnosticsBottomSheet(
                 "${telemetry.installedCuratedAppsCount} / 10 target apps",
                 extraColors
             )
+
+            if (!telemetry.firebaseInitialized) {
+                Button(
+                    onClick = onOpenFirebaseConfig,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("diagnostics_configure_firebase_button")
+                ) {
+                    Text("Configure Firebase (Paste google-services.json)")
+                }
+            }
 
             if (!telemetry.lastError.isNullOrBlank()) {
                 Surface(

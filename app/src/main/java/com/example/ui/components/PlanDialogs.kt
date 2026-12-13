@@ -481,3 +481,149 @@ private fun tertiaryLabelFor(type: PilotActionType): String = when (type) {
     PilotActionType.CREATE_CALENDAR_EVENT -> "Description"
     else -> "Extra Parameter"
 }
+
+@Composable
+fun FirebaseConfigDialog(
+    onSaveJson: (String) -> Result<Unit>,
+    onSaveManual: (projectId: String, appId: String, apiKey: String) -> Result<Unit>,
+    onDismiss: () -> Unit
+) {
+    var useJsonMode by remember { mutableStateOf(true) }
+    var rawJson by remember { mutableStateOf("") }
+    var projectId by remember { mutableStateOf("") }
+    var appId by remember { mutableStateOf("") }
+    var apiKey by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Configure Firebase for Gemini AI") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "If this APK was built without google-services.json, paste your app/google-services.json contents below or enter the Firebase project fields.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = useJsonMode,
+                        onClick = {
+                            useJsonMode = true
+                            errorMsg = null
+                        },
+                        label = { Text("Paste JSON") },
+                        modifier = Modifier.testTag("firebase_mode_json")
+                    )
+                    FilterChip(
+                        selected = !useJsonMode,
+                        onClick = {
+                            useJsonMode = false
+                            errorMsg = null
+                        },
+                        label = { Text("Manual Fields") },
+                        modifier = Modifier.testTag("firebase_mode_manual")
+                    )
+                }
+
+                if (useJsonMode) {
+                    OutlinedTextField(
+                        value = rawJson,
+                        onValueChange = {
+                            rawJson = it
+                            errorMsg = null
+                        },
+                        label = { Text("app/google-services.json") },
+                        placeholder = { Text("{\"project_info\": { ... }, \"client\": [ ... ]}") },
+                        minLines = 4,
+                        maxLines = 8,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("firebase_json_input")
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = projectId,
+                        onValueChange = {
+                            projectId = it
+                            errorMsg = null
+                        },
+                        label = { Text("Project ID") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("firebase_project_id_input")
+                    )
+                    OutlinedTextField(
+                        value = appId,
+                        onValueChange = {
+                            appId = it
+                            errorMsg = null
+                        },
+                        label = { Text("Mobile SDK App ID") },
+                        placeholder = { Text("1:123456:android:abcdef") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("firebase_app_id_input")
+                    )
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = {
+                            apiKey = it
+                            errorMsg = null
+                        },
+                        label = { Text("Firebase Android API Key") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("firebase_api_key_input")
+                    )
+                }
+
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(
+                        text = errorMsg.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val result = if (useJsonMode) {
+                        onSaveJson(rawJson)
+                    } else {
+                        onSaveManual(projectId, appId, apiKey)
+                    }
+                    result.onSuccess {
+                        onDismiss()
+                    }.onFailure { err ->
+                        errorMsg = err.localizedMessage ?: "Invalid Firebase configuration."
+                    }
+                },
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("save_firebase_config_button")
+            ) {
+                Text("Initialize & Retry")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
+}

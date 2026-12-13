@@ -3,6 +3,7 @@ package com.example
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.example.ai.parseGoogleServicesJson
 import com.example.data.MissionHistoryEntity
 import com.example.data.SavedWorkflowEntity
 import com.example.model.PilotActionStep
@@ -184,5 +185,42 @@ class PocketPilotViewModelTest {
         vm.logTextNowPoints(TextNowActivityType.CHECK_IN, 25, "Daily check")
         vm.updateWeeklyPointGoal(750)
         assertEquals(750, vm.weeklyPointGoal.value)
+    }
+
+    @Test
+    fun `parseGoogleServicesJson selects matching package entry and rejects invalid payload`() {
+        val sampleJson = """
+            {
+              "project_info": {
+                "project_number": "999888",
+                "project_id": "sample-pilot-proj",
+                "storage_bucket": "sample-pilot-proj.appspot.com"
+              },
+              "client": [
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:999888:android:111111",
+                    "android_client_info": { "package_name": "com.other.app" }
+                  },
+                  "api_key": [{ "current_key": "other-test-val" }]
+                },
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:999888:android:222222",
+                    "android_client_info": { "package_name": "com.aistudio.pocketpilot.k7m3vx" }
+                  },
+                  "api_key": [{ "current_key": "target-test-val" }]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = parseGoogleServicesJson(sampleJson, "com.aistudio.pocketpilot.k7m3vx").getOrThrow()
+        assertEquals("sample-pilot-proj", parsed.projectId)
+        assertEquals("1:999888:android:222222", parsed.applicationId)
+        assertEquals("target-test-val", parsed.apiKey)
+        assertEquals("999888", parsed.gcmSenderId)
+
+        assertTrue(parseGoogleServicesJson("{broken", "com.aistudio.pocketpilot.k7m3vx").isFailure)
     }
 }
