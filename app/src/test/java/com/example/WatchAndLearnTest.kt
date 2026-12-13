@@ -11,9 +11,14 @@ import com.example.data.MissionHistoryEntity
 import com.example.model.PilotActionStep
 import com.example.model.PilotActionType
 import com.example.viewmodel.PocketPilotViewModel
+import com.example.watch.AccessibilityWatchBridge
+import com.example.watch.AccessibilityWatchSerializer
+import com.example.watch.AccessibilityWatchStep
+import com.example.watch.ObservedUiActionType
 import com.example.watch.WatchEventKind
 import com.example.watch.WatchObservedEvent
 import com.example.watch.WatchSessionRecorder
+import com.example.data.SavedWorkflowEntity
 import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +28,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -41,6 +47,8 @@ class WatchAndLearnTest {
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
+        AccessibilityWatchBridge.stopWatching()
+        AccessibilityWatchBridge.clearSteps()
         val app = ApplicationProvider.getApplicationContext<Application>()
         if (FirebaseApp.getApps(app).isEmpty()) {
             FirebaseApp.initializeApp(app)
@@ -49,6 +57,8 @@ class WatchAndLearnTest {
 
     @After
     fun tearDown() {
+        AccessibilityWatchBridge.stopWatching()
+        AccessibilityWatchBridge.clearSteps()
         Dispatchers.resetMain()
     }
 
@@ -83,12 +93,22 @@ class WatchAndLearnTest {
                 )
             ),
             goalNote = "Repeat every morning",
-            screenshotCount = 1
+            screenshotCount = 1,
+            accessibilitySteps = listOf(
+                AccessibilityWatchStep(
+                    id = "acc1",
+                    actionType = ObservedUiActionType.CLICK,
+                    packageName = "com.enflick.android.TextNow",
+                    appLabel = "TextNow",
+                    nodeText = "Claim"
+                )
+            )
         )
         assertTrue(tracePrompt.contains("WATCH & LEARN DEMONSTRATION TRACE"))
         assertTrue(tracePrompt.contains("Repeat every morning"))
         assertTrue(tracePrompt.contains("18s"))
         assertTrue(tracePrompt.contains("Attached demonstration screenshots: 1"))
+        assertTrue(tracePrompt.contains("ACCESSIBILITY_CLICK"))
     }
 
     @Test
@@ -111,21 +131,110 @@ class WatchAndLearnTest {
                     primaryParam = "Standup complete"
                 )
             ),
-            goalNote = "Daily Focus"
+            goalNote = "Daily Focus",
+            accessibilitySteps = listOf(
+                AccessibilityWatchStep(
+                    id = "s1",
+                    actionType = ObservedUiActionType.APP_SWITCH,
+                    packageName = "com.enflick.android.TextNow",
+                    appLabel = "TextNow"
+                ),
+                AccessibilityWatchStep(
+                    id = "s2",
+                    actionType = ObservedUiActionType.INPUT_TEXT,
+                    packageName = "com.enflick.android.TextNow",
+                    appLabel = "TextNow",
+                    inputText = "Hello team"
+                )
+            )
         )
         assertEquals("Daily Focus", plan.planTitle)
-        assertEquals(2, plan.steps.size)
+        assertEquals(4, plan.steps.size)
         assertEquals(PilotActionType.SET_TIMER, plan.steps[0].actionType)
         assertEquals(PilotActionType.COPY_TO_CLIPBOARD, plan.steps[1].actionType)
+        assertEquals(PilotActionType.LAUNCH_APP, plan.steps[2].actionType)
+        assertEquals(PilotActionType.COPY_TO_CLIPBOARD, plan.steps[3].actionType)
     }
 
     @Test
-    fun `viewmodel records executed step, return dwell time, and foreground clipboard diff`() {
+    fun `accessibility watch bridge coalesces typing, debounces app switches, and serializes JSON`() {
+        AccessibilityWatchBridge.startWatching(clearExisting = true)
+        assertTrue(AccessibilityWatchBridge.isWatching.value)
+
+        val t0 = 10_000L
+        AccessibilityWatchBridge.appendOrCoalesceStep(
+            AccessibilityWatchStep(
+                id = "a1",
+                actionType = ObservedUiActionType.APP_SWITCH,
+                packageName = "com.example.notes",
+                appLabel = "Notes",
+                timestampMillis = t0
+            )
+        )
+        // Duplicate rapid app switch should be debounced
+        AccessibilityWatchBridge.appendOrCoalesceStep(
+            AccessibilityWatchStep(
+                id = "a2",
+                actionType = ObservedUiActionType.APP_SWITCH,
+                packageName = "com.example.notes",
+                appLabel = "Notes",
+                timestampMillis = t0 + 500L
+            )
+        )
+        // Typing in same field should coalesce
+        AccessibilityWatchBridge.appendOrCoalesceStep(
+            AccessibilityWatchStep(
+                id = "t1",
+                actionType = ObservedUiActionType.INPUT_TEXT,
+                packageName = "com.example.notes",
+                appLabel = "Notes",
+                viewId = "com.example.notes:id/title",
+                inputText = "Hi",
+                centerX = 200,
+                centerY = 300,
+                timestampMillis = t0 + 1000L
+            )
+        )
+        AccessibilityWatchBridge.appendOrCoalesceStep(
+            AccessibilityWatchStep(
+                id = "t2",
+                actionType = ObservedUiActionType.INPUT_TEXT,
+                packageName = "com.example.notes",
+                appLabel = "Notes",
+                viewId = "com.example.notes:id/title",
+                inputText = "Hi team",
+                centerX = 200,
+                centerY = 300,
+                timestampMillis = t0 + 1200L
+            )
+        )
+
+        val steps = AccessibilityWatchBridge.capturedSteps.value
+        assertEquals(2, steps.size)
+        assertEquals(ObservedUiActionType.APP_SWITCH, steps[0].actionType)
+        assertEquals("Hi team", steps[1].inputText)
+
+        val json = AccessibilityWatchSerializer.toJson(steps)
+        val decoded = AccessibilityWatchSerializer.fromJson(json)
+        assertEquals(2, decoded.size)
+        assertEquals("Hi team", decoded[1].inputText)
+        assertEquals("com.example.notes:id/title", decoded[1].viewId)
+
+        AccessibilityWatchBridge.removeStep(steps[0].id)
+        assertEquals(1, AccessibilityWatchBridge.capturedSteps.value.size)
+
+        AccessibilityWatchBridge.clearSteps()
+        assertTrue(AccessibilityWatchBridge.capturedSteps.value.isEmpty())
+    }
+
+    @Test
+    fun `viewmodel records executed step, syncs accessibility watch, and saves UI macro`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val vm = PocketPilotViewModel(app)
 
         vm.startWatchMode()
         assertTrue(vm.watchState.value.isRecording)
+        assertTrue(AccessibilityWatchBridge.isWatching.value)
 
         vm.performAndRecordWatchStep(
             PilotActionStep(
@@ -137,6 +246,19 @@ class WatchAndLearnTest {
             )
         )
         assertEquals(1, vm.watchState.value.events.size)
+
+        AccessibilityWatchBridge.appendOrCoalesceStep(
+            AccessibilityWatchStep(
+                id = "acc_click",
+                actionType = ObservedUiActionType.CLICK,
+                packageName = "com.enflick.android.TextNow",
+                appLabel = "TextNow",
+                nodeText = "Check In",
+                centerX = 540,
+                centerY = 980
+            )
+        )
+        assertEquals(1, vm.accessibilitySteps.value.size)
 
         // Simulate copying text while away in external app, then returning to Pocket Pilot
         val clipboard = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -154,7 +276,27 @@ class WatchAndLearnTest {
         vm.addWatchNote("Claim step", "Tapped claim reward")
         assertEquals(4, vm.watchState.value.events.size)
 
+        assertTrue(vm.saveAccessibilityMacro("Daily Check-In Macro"))
+        val accJson = "ACC:" + AccessibilityWatchSerializer.toJson(vm.accessibilitySteps.value)
+        val msg = vm.runSavedWorkflow(
+            SavedWorkflowEntity(
+                id = "m1",
+                title = "Daily Check-In Macro",
+                category = "UI Macro",
+                iconName = "VISIBILITY",
+                promptTemplate = "Replay",
+                stepsJson = accJson,
+                variablesCsv = "",
+                createdAtMillis = System.currentTimeMillis()
+            ),
+            variableValues = emptyMap(),
+            replanWithGemini = false
+        )
+        assertNotNull(msg)
+        assertTrue(msg!!.contains("Accessibility", ignoreCase = true))
+
         vm.stopWatchMode()
         assertFalse(vm.watchState.value.isRecording)
+        assertFalse(AccessibilityWatchBridge.isWatching.value)
     }
 }

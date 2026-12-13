@@ -5,6 +5,8 @@ import com.example.model.PilotActionStep
 import com.example.model.PilotActionType
 import com.example.model.PilotPlan
 import com.example.model.PlannerSource
+import com.example.watch.AccessibilityWatchStep
+import com.example.watch.ObservedUiActionType
 import com.example.watch.WatchEventKind
 import com.example.watch.WatchObservedEvent
 import java.util.UUID
@@ -209,10 +211,11 @@ class OfflineFallbackPlanner {
 
     fun buildPlanFromObservedEvents(
         events: List<WatchObservedEvent>,
-        goalNote: String
+        goalNote: String,
+        accessibilitySteps: List<AccessibilityWatchStep> = emptyList()
     ): PilotPlan {
         val start = System.currentTimeMillis()
-        val steps = events.mapNotNull { ev ->
+        val stepsFromEvents = events.mapNotNull { ev ->
             when {
                 ev.actionType != null -> PilotActionStep(
                     id = UUID.randomUUID().toString(),
@@ -241,24 +244,47 @@ class OfflineFallbackPlanner {
                 )
                 else -> null
             }
-        }.ifEmpty {
+        }
+        val stepsFromAcc = accessibilitySteps.mapNotNull { acc ->
+            when (acc.actionType) {
+                ObservedUiActionType.APP_SWITCH -> PilotActionStep(
+                    id = UUID.randomUUID().toString(),
+                    actionType = PilotActionType.LAUNCH_APP,
+                    title = "Open ${acc.appLabel}",
+                    detail = "Launch ${acc.appLabel} (${acc.packageName})",
+                    primaryParam = acc.packageName,
+                    secondaryParam = acc.appLabel
+                )
+                ObservedUiActionType.INPUT_TEXT -> PilotActionStep(
+                    id = UUID.randomUUID().toString(),
+                    actionType = PilotActionType.COPY_TO_CLIPBOARD,
+                    title = "Copy Typed Text (${acc.appLabel})",
+                    detail = "Text typed during Watch Mode",
+                    primaryParam = acc.inputText,
+                    secondaryParam = acc.appLabel
+                )
+                else -> null
+            }
+        }
+        val steps = (stepsFromEvents + stepsFromAcc).ifEmpty {
             listOf(
                 PilotActionStep(
                     id = UUID.randomUUID().toString(),
                     actionType = PilotActionType.ANSWER_ONLY,
                     title = "Observed Routine Note",
-                    detail = goalNote.ifBlank { "No replayable actions captured." },
-                    primaryParam = goalNote.ifBlank { "Record actions or attach screenshots to learn a routine." }
+                    detail = goalNote.ifBlank { "Use Accessibility Replay for exact screen taps." },
+                    primaryParam = goalNote.ifBlank { "Use Replay Exact Actions to repeat your Accessibility trace." }
                 )
             )
         }
+        val totalCount = events.size + accessibilitySteps.size
         val latency = (System.currentTimeMillis() - start).coerceAtLeast(1L)
         return PilotPlan(
             id = UUID.randomUUID().toString(),
-            userPrompt = goalNote.ifBlank { "Learned from Watch & Learn trace (${events.size} events)" },
+            userPrompt = goalNote.ifBlank { "Learned from Watch & Learn trace ($totalCount events)" },
             planTitle = goalNote.take(48).ifBlank { "Learned Watch Routine" },
-            summary = "Converted ${events.size} observed action(s) offline because Gemini AI was unreachable.",
-            safetyNote = "Review learned steps before running all.",
+            summary = "Converted $totalCount observed action(s) offline because Gemini AI was unreachable.",
+            safetyNote = "Review learned steps or use Accessibility Replay for exact cross-app taps.",
             source = PlannerSource.OFFLINE_FALLBACK,
             latencyMs = latency,
             ttftMs = latency,

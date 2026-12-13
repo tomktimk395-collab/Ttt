@@ -40,5 +40,7 @@
     <string name="section_saved_workflows">Saved Workflows</string>
     <string name="btn_watch_learn">Watch</string>
     <string name="watch_studio_title">Watch &amp; Learn</string>
-    <string name="watch_compliance_note">Records in-app actions, return dwell times, foreground clipboard &amp; Photo Picker frames — Play Creator compliant</string>
+    <string name="watch_compliance_note">Accessibility Watch Mode records only while active and skips password fields</string>
+    <string name="accessibility_service_label">Pocket Pilot Watch &amp; Learn</string>
+    <string name="accessibility_service_description">Watches your taps, typed non-password text, and app switches while Watch Mode is active so Pocket Pilot can copy and replay repetitive workflows.</string>
 </resources>

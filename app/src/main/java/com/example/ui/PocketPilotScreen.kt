@@ -68,6 +68,7 @@ import com.example.ui.components.WatchAndLearnSheet
 import com.example.ui.components.WatchModeBanner
 import com.example.ui.components.WeeklyGoalDialog
 import com.example.viewmodel.PocketPilotViewModel
+import com.example.watch.AccessibilityWatchBridge
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -93,12 +94,20 @@ fun PocketPilotScreen(
     val recentMissions by viewModel.recentMissions.collectAsStateWithLifecycle()
     val frequentPatterns by viewModel.frequentPatterns.collectAsStateWithLifecycle()
     val watchState by viewModel.watchState.collectAsStateWithLifecycle()
+    val isAccessibilityConnected by viewModel.isAccessibilityConnected.collectAsStateWithLifecycle()
+    val accessibilitySteps by viewModel.accessibilitySteps.collectAsStateWithLifecycle()
+    val accessibilityReplayState by viewModel.accessibilityReplayState.collectAsStateWithLifecycle()
     val savedWorkflows by viewModel.savedWorkflows.collectAsStateWithLifecycle()
     val textNowLogs by viewModel.textNowLogs.collectAsStateWithLifecycle()
     val weeklyPointGoal by viewModel.weeklyPointGoal.collectAsStateWithLifecycle()
     val signedInEmail by viewModel.signedInEmail.collectAsStateWithLifecycle()
     val syncMessage by viewModel.syncMessage.collectAsStateWithLifecycle()
     val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+
+    var isSystemAccessibilityEnabled by remember {
+        mutableStateOf(AccessibilityWatchBridge.isServiceEnabledInSystem(context))
+    }
+    val isAccessibilityEnabled = isAccessibilityConnected || isSystemAccessibilityEnabled
 
     var showHistorySheet by rememberSaveable { mutableStateOf(false) }
     var showWatchSheet by rememberSaveable { mutableStateOf(false) }
@@ -184,6 +193,7 @@ fun PocketPilotScreen(
     }
 
     LifecycleResumeEffect(Unit) {
+        isSystemAccessibilityEnabled = AccessibilityWatchBridge.isServiceEnabledInSystem(context)
         viewModel.onAppResumed()
         onPauseOrDispose { }
     }
@@ -225,7 +235,10 @@ fun PocketPilotScreen(
         if (vars.isNotEmpty()) {
             pendingVariableWorkflow = wf to replan
         } else {
-            viewModel.runSavedWorkflow(wf, emptyMap(), replan)
+            val statusMsg = viewModel.runSavedWorkflow(wf, emptyMap(), replan)
+            if (!statusMsg.isNullOrBlank()) {
+                coroutineScope.launch { snackbarHostState.showSnackbar(statusMsg) }
+            }
         }
     }
 
@@ -271,12 +284,15 @@ fun PocketPilotScreen(
                             contentPadding = PaddingValues(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            if (watchState.isRecording) {
+                            if (watchState.isRecording || accessibilityReplayState.isReplaying) {
                                 item {
                                     WatchModeBanner(
                                         watchState = watchState,
+                                        accessibilityStepCount = accessibilitySteps.size,
+                                        replayState = accessibilityReplayState,
                                         onOpenStudio = { showWatchSheet = true },
-                                        onLearnNow = { viewModel.learnWorkflowFromWatch() }
+                                        onLearnNow = { viewModel.learnWorkflowFromWatch() },
+                                        onStopReplay = { viewModel.stopAccessibilityReplay() }
                                     )
                                 }
                             }
@@ -403,12 +419,15 @@ fun PocketPilotScreen(
                             )
                         }
 
-                        if (watchState.isRecording) {
+                        if (watchState.isRecording || accessibilityReplayState.isReplaying) {
                             item {
                                 WatchModeBanner(
                                     watchState = watchState,
+                                    accessibilityStepCount = accessibilitySteps.size,
+                                    replayState = accessibilityReplayState,
                                     onOpenStudio = { showWatchSheet = true },
-                                    onLearnNow = { viewModel.learnWorkflowFromWatch() }
+                                    onLearnNow = { viewModel.learnWorkflowFromWatch() },
+                                    onStopReplay = { viewModel.stopAccessibilityReplay() }
                                 )
                             }
                         }
@@ -593,7 +612,10 @@ fun PocketPilotScreen(
             variables = vars,
             replanWithGemini = replan,
             onRun = { values ->
-                viewModel.runSavedWorkflow(wf, values, replan)
+                val statusMsg = viewModel.runSavedWorkflow(wf, values, replan)
+                if (!statusMsg.isNullOrBlank()) {
+                    coroutineScope.launch { snackbarHostState.showSnackbar(statusMsg) }
+                }
                 pendingVariableWorkflow = null
             },
             onDismiss = { pendingVariableWorkflow = null }
@@ -603,7 +625,13 @@ fun PocketPilotScreen(
     if (showWatchSheet) {
         WatchAndLearnSheet(
             watchState = watchState,
+            isAccessibilityEnabled = isAccessibilityEnabled,
+            accessibilitySteps = accessibilitySteps,
+            replayState = accessibilityReplayState,
             frequentPatterns = frequentPatterns,
+            onOpenAccessibilitySettings = {
+                AccessibilityWatchBridge.openAccessibilitySettings(context)
+            },
             onStartRecording = { viewModel.startWatchMode() },
             onStopRecording = { viewModel.stopWatchMode() },
             onClearTrace = { viewModel.clearWatchTrace() },
@@ -621,6 +649,25 @@ fun PocketPilotScreen(
             },
             onRemoveScreenshot = { idx -> viewModel.removeWatchScreenshot(idx) },
             onRemoveEvent = { id -> viewModel.removeWatchEvent(id) },
+            onRemoveAccessibilityStep = { id -> viewModel.removeAccessibilityStep(id) },
+            onReplayAccessibilitySteps = {
+                val started = viewModel.replayAccessibilitySteps()
+                if (!started) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Enable Pocket Pilot Accessibility Service to replay UI steps.")
+                    }
+                } else {
+                    showWatchSheet = false
+                }
+            },
+            onStopAccessibilityReplay = { viewModel.stopAccessibilityReplay() },
+            onSaveAccessibilityMacro = { title ->
+                if (viewModel.saveAccessibilityMacro(title)) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Saved UI Macro \"$title\" to Saved Workflows")
+                    }
+                }
+            },
             onLearnWorkflow = {
                 showWatchSheet = false
                 viewModel.learnWorkflowFromWatch()

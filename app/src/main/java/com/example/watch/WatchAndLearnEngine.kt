@@ -70,6 +70,7 @@ class WatchSessionRecorder {
 
     fun formatDemonstrationPrompt(
         events: List<WatchObservedEvent>,
+        accessibilitySteps: List<AccessibilityWatchStep> = emptyList(),
         goalNote: String,
         screenshotCount: Int
     ): String {
@@ -81,16 +82,22 @@ class WatchSessionRecorder {
         if (screenshotCount > 0) {
             sb.appendLine("Attached demonstration screenshots: $screenshotCount frame(s) showing the user's steps.")
         }
-        sb.appendLine("Chronological observed user actions:")
-        events.forEachIndexed { idx, ev ->
-            val typeTag = ev.actionType?.name ?: ev.kind.name
-            val dwellTag = if (ev.dwellSeconds > 0) " [user spent ${ev.dwellSeconds}s in external app]" else ""
-            val params = listOfNotNull(
-                ev.primaryParam.takeIf { it.isNotBlank() }?.let { "primary=\"$it\"" },
-                ev.secondaryParam.takeIf { it.isNotBlank() }?.let { "secondary=\"$it\"" },
-                ev.numericParam.takeIf { it > 0 }?.let { "numeric=$it" }
-            ).joinToString(", ")
-            sb.appendLine("${idx + 1}. [$typeTag] ${ev.title} — ${ev.summary}$dwellTag${if (params.isNotBlank()) " ($params)" else ""}")
+        if (accessibilitySteps.isNotEmpty()) {
+            sb.appendLine("Observed cross-app Accessibility actions:")
+            sb.appendLine(AccessibilityWatchSerializer.formatForPrompt(accessibilitySteps))
+        }
+        if (events.isNotEmpty()) {
+            sb.appendLine("Observed Pocket Pilot actions:")
+            events.forEachIndexed { idx, ev ->
+                val typeTag = ev.actionType?.name ?: ev.kind.name
+                val dwellTag = if (ev.dwellSeconds > 0) " [user spent ${ev.dwellSeconds}s in external app]" else ""
+                val params = listOfNotNull(
+                    ev.primaryParam.takeIf { it.isNotBlank() }?.let { "primary=\"$it\"" },
+                    ev.secondaryParam.takeIf { it.isNotBlank() }?.let { "secondary=\"$it\"" },
+                    ev.numericParam.takeIf { it > 0 }?.let { "numeric=$it" }
+                ).joinToString(", ")
+                sb.appendLine("${idx + 1}. [$typeTag] ${ev.title} — ${ev.summary}$dwellTag${if (params.isNotBlank()) " ($params)" else ""}")
+            }
         }
         sb.appendLine()
         sb.appendLine("Task: Analyze this user demonstration, remove redundant or accidental repetitions, generalize any repeatable values cleanly (or use {{prev_output}} if text is copied and reused), and return an optimized, clean Android Pocket Pilot workflow JSON plan that reproduces what the user did.")

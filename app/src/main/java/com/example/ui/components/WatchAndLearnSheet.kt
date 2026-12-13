@@ -26,13 +26,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
@@ -40,6 +44,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -67,16 +72,20 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.PilotActionStep
 import com.example.ui.theme.LocalPilotExtraColors
+import com.example.watch.AccessibilityWatchStep
 import com.example.watch.FrequentPatternSuggestion
+import com.example.watch.ReplayStatusState
 import com.example.watch.WATCH_QUICK_ACTIONS
-import com.example.watch.WatchEventKind
 import com.example.watch.WatchSessionState
 
 @Composable
 fun WatchModeBanner(
     watchState: WatchSessionState,
+    accessibilityStepCount: Int = 0,
+    replayState: ReplayStatusState = ReplayStatusState(),
     onOpenStudio: () -> Unit,
     onLearnNow: () -> Unit,
+    onStopReplay: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val pulse by rememberInfiniteTransition(label = "watchPulse").animateFloat(
@@ -85,12 +94,20 @@ fun WatchModeBanner(
         animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
         label = "alpha"
     )
-    val canLearn = watchState.events.isNotEmpty() || watchState.screenshots.isNotEmpty() || watchState.goalNote.isNotBlank()
+    val totalActions = watchState.events.size + accessibilityStepCount
+    val canLearn = totalActions > 0 || watchState.screenshots.isNotEmpty() || watchState.goalNote.isNotBlank()
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary),
+        color = if (replayState.isReplaying) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f)
+        } else {
+            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f)
+        },
+        border = BorderStroke(
+            1.dp,
+            if (replayState.isReplaying) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary
+        ),
         modifier = modifier
             .fillMaxWidth()
             .testTag("watch_mode_banner")
@@ -107,46 +124,64 @@ fun WatchModeBanner(
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.FiberManualRecord,
-                    contentDescription = "Recording active",
-                    tint = MaterialTheme.colorScheme.error,
+                    imageVector = if (replayState.isReplaying) Icons.Filled.PlayArrow else Icons.Filled.FiberManualRecord,
+                    contentDescription = if (replayState.isReplaying) "Replay active" else "Recording active",
+                    tint = if (replayState.isReplaying) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                     modifier = Modifier
-                        .size(14.dp)
+                        .size(16.dp)
                         .alpha(pulse)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "Watch Mode Recording",
+                        text = if (replayState.isReplaying) "Replaying Watched Macro" else "Watch Mode Recording",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                     Text(
-                        text = "${watchState.events.size} action(s) • ${watchState.screenshots.size} frame(s)",
+                        text = if (replayState.isReplaying) {
+                            replayState.statusMessage.ifBlank { "Step ${replayState.currentStep}/${replayState.totalSteps}" }
+                        } else {
+                            "$totalActions action(s) • ${watchState.screenshots.size} frame(s)"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (replayState.isReplaying) {
                 OutlinedButton(
-                    onClick = onOpenStudio,
+                    onClick = onStopReplay,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .testTag("watch_banner_open_studio")
+                        .testTag("banner_stop_replay_button")
                 ) {
-                    Text("Studio", style = MaterialTheme.typography.labelMedium)
+                    Text("Stop", style = MaterialTheme.typography.labelMedium)
                 }
-                Button(
-                    onClick = onLearnNow,
-                    enabled = canLearn,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("watch_banner_learn_now")
-                ) {
-                    Text("Learn", style = MaterialTheme.typography.labelMedium)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenStudio,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("watch_banner_open_studio")
+                    ) {
+                        Text("Studio", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Button(
+                        onClick = onLearnNow,
+                        enabled = canLearn,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("watch_banner_learn_now")
+                    ) {
+                        Text("Learn", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -157,7 +192,11 @@ fun WatchModeBanner(
 @Composable
 fun WatchAndLearnSheet(
     watchState: WatchSessionState,
+    isAccessibilityEnabled: Boolean,
+    accessibilitySteps: List<AccessibilityWatchStep>,
+    replayState: ReplayStatusState,
     frequentPatterns: List<FrequentPatternSuggestion>,
+    onOpenAccessibilitySettings: () -> Unit,
     onStartRecording: () -> Unit,
     onStopRecording: () -> Unit,
     onClearTrace: () -> Unit,
@@ -168,13 +207,20 @@ fun WatchAndLearnSheet(
     onPickScreenshot: () -> Unit,
     onRemoveScreenshot: (Int) -> Unit,
     onRemoveEvent: (String) -> Unit,
+    onRemoveAccessibilityStep: (String) -> Unit,
+    onReplayAccessibilitySteps: () -> Unit,
+    onStopAccessibilityReplay: () -> Unit,
+    onSaveAccessibilityMacro: (String) -> Unit,
     onLearnWorkflow: () -> Unit,
     onUseFrequentPattern: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val extraColors = LocalPilotExtraColors.current
     var noteInput by remember { mutableStateOf("") }
-    val canLearn = watchState.events.isNotEmpty() || watchState.screenshots.isNotEmpty() || watchState.goalNote.isNotBlank()
+    val canLearn = watchState.events.isNotEmpty() ||
+        accessibilitySteps.isNotEmpty() ||
+        watchState.screenshots.isNotEmpty() ||
+        watchState.goalNote.isNotBlank()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -183,7 +229,7 @@ fun WatchAndLearnSheet(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 640.dp)
+                .heightIn(max = 660.dp)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
             contentPadding = PaddingValues(bottom = 28.dp),
@@ -208,13 +254,13 @@ fun WatchAndLearnSheet(
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Text(
-                                text = if (watchState.isRecording) "Recording your demonstration" else "Ready to watch & generalize",
+                                text = if (watchState.isRecording) "Recording your actions" else "Cross-app watcher & replay studio",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (watchState.isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             )
                         }
                     }
-                    if (watchState.events.isNotEmpty() || watchState.screenshots.isNotEmpty()) {
+                    if (watchState.events.isNotEmpty() || accessibilitySteps.isNotEmpty() || watchState.screenshots.isNotEmpty()) {
                         TextButton(
                             onClick = onClearTrace,
                             modifier = Modifier
@@ -228,18 +274,59 @@ fun WatchAndLearnSheet(
             }
 
             item {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = extraColors.elevatedCard,
-                    border = BorderStroke(1.dp, extraColors.borderSubtle),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(R.string.watch_compliance_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(10.dp)
-                    )
+                AccessibilityStatusCard(
+                    isAccessibilityEnabled = isAccessibilityEnabled,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                )
+            }
+
+            if (replayState.isReplaying || replayState.statusMessage.isNotBlank()) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("watch_replay_status_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = replayState.statusMessage.ifBlank { "Replaying watched macro…" },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (replayState.isReplaying) {
+                                    OutlinedButton(
+                                        onClick = onStopAccessibilityReplay,
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("watch_stop_replay_button")
+                                    ) {
+                                        Text("Stop", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                            if (replayState.isReplaying && replayState.totalSteps > 0) {
+                                LinearProgressIndicator(
+                                    progress = {
+                                        (replayState.currentStep.toFloat() / replayState.totalSteps.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -295,10 +382,113 @@ fun WatchAndLearnSheet(
                 }
             }
 
+            if (accessibilitySteps.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Cross-App Watched Actions (${accessibilitySteps.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = onReplayAccessibilitySteps,
+                                enabled = isAccessibilityEnabled && !replayState.isReplaying,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("watch_replay_accessibility_button")
+                            ) {
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Replay Actions", style = MaterialTheme.typography.labelMedium)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val defaultTitle = watchState.goalNote.trim().ifBlank {
+                                        val firstApp = accessibilitySteps.firstOrNull()?.appLabel ?: "Cross-App"
+                                        "$firstApp Macro (${accessibilitySteps.size})"
+                                    }
+                                    onSaveAccessibilityMacro(defaultTitle)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("watch_save_macro_button")
+                            ) {
+                                Icon(Icons.Filled.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Save Macro", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+                itemsIndexed(accessibilitySteps, key = { _, step -> step.id }) { idx, step ->
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = extraColors.elevatedCard,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("acc_event_row_$idx")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${idx + 1}. ${step.actionType.label} • ${step.appLabel}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = step.displayTitle(),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                val meta = buildList {
+                                    if (step.viewId.isNotBlank()) add(step.viewId.substringAfterLast('/'))
+                                    if (step.centerX > 0 || step.centerY > 0) add("(${step.centerX}, ${step.centerY})")
+                                }.joinToString(" • ")
+                                if (meta.isNotBlank()) {
+                                    Text(
+                                        text = meta,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onRemoveAccessibilityStep(step.id) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("delete_acc_step_$idx")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DeleteOutline,
+                                    contentDescription = "Remove accessibility step",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Do & Record Actions (tap to perform + log)",
+                        text = "Do & Record Quick Actions (tap to perform + log)",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -348,7 +538,7 @@ fun WatchAndLearnSheet(
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
-                            text = "Detects text you copy while switching back to Pocket Pilot",
+                            text = "Detects text copied while returning to Pocket Pilot",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -425,9 +615,9 @@ fun WatchAndLearnSheet(
             if (watchState.events.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Observed Timeline (${watchState.events.size})",
+                        text = "In-App Observed Timeline (${watchState.events.size})",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
                 itemsIndexed(watchState.events, key = { _, ev -> ev.id }) { idx, ev ->
@@ -492,8 +682,8 @@ fun WatchAndLearnSheet(
                 OutlinedTextField(
                     value = watchState.goalNote,
                     onValueChange = onUpdateGoalNote,
-                    label = { Text("Routine Goal / Repeat Rule") },
-                    placeholder = { Text("e.g. Repeat this every morning cleanly") },
+                    label = { Text("Routine Name / Goal Rule") },
+                    placeholder = { Text("e.g. TextNow daily bonus check-in") },
                     minLines = 2,
                     maxLines = 3,
                     modifier = Modifier
@@ -582,6 +772,75 @@ fun WatchAndLearnSheet(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccessibilityStatusCard(
+    isAccessibilityEnabled: Boolean,
+    onOpenAccessibilitySettings: () -> Unit
+) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = if (isAccessibilityEnabled) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+        },
+        border = BorderStroke(
+            1.dp,
+            if (isAccessibilityEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("accessibility_status_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (isAccessibilityEnabled) Icons.Filled.CheckCircle else Icons.Filled.AccessibilityNew,
+                    contentDescription = null,
+                    tint = if (isAccessibilityEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isAccessibilityEnabled) {
+                            "Accessibility Watcher Active"
+                        } else {
+                            "Enable Accessibility Service"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.watch_compliance_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (!isAccessibilityEnabled) {
+                Button(
+                    onClick = onOpenAccessibilitySettings,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("open_accessibility_settings_button")
+                ) {
+                    Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Open Android Accessibility Settings")
                 }
             }
         }

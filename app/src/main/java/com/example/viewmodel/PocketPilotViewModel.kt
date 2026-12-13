@@ -28,7 +28,11 @@ import com.example.model.TextNowActivityType
 import com.example.surfaces.PilotShortcutsHelper
 import com.example.surfaces.PilotTtsSpeaker
 import com.example.surfaces.RoutineReminderScheduler
+import com.example.watch.AccessibilityWatchBridge
+import com.example.watch.AccessibilityWatchSerializer
+import com.example.watch.AccessibilityWatchStep
 import com.example.watch.FrequentPatternSuggestion
+import com.example.watch.ReplayStatusState
 import com.example.watch.WatchEventKind
 import com.example.watch.WatchObservedEvent
 import com.example.watch.WatchSessionRecorder
@@ -127,6 +131,10 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _watchState = MutableStateFlow(WatchSessionState())
     val watchState: StateFlow<WatchSessionState> = _watchState.asStateFlow()
+
+    val isAccessibilityConnected: StateFlow<Boolean> = AccessibilityWatchBridge.isServiceConnected
+    val accessibilitySteps: StateFlow<List<AccessibilityWatchStep>> = AccessibilityWatchBridge.capturedSteps
+    val accessibilityReplayState: StateFlow<ReplayStatusState> = AccessibilityWatchBridge.replayState
 
     val savedWorkflows: StateFlow<List<SavedWorkflowEntity>> =
         savedWorkflowDao.observeSavedWorkflows()
@@ -255,7 +263,11 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val plan = if (lastFailedWatchPrompt != null && prompt == lastFailedWatchPrompt) {
                 val curWatch = _watchState.value
-                offlinePlanner.buildPlanFromObservedEvents(curWatch.events, curWatch.goalNote)
+                offlinePlanner.buildPlanFromObservedEvents(
+                    events = curWatch.events,
+                    goalNote = curWatch.goalNote,
+                    accessibilitySteps = AccessibilityWatchBridge.capturedSteps.value
+                )
             } else {
                 offlinePlanner.buildFallbackPlan(prompt)
             }
@@ -496,15 +508,35 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         workflow: SavedWorkflowEntity,
         variableValues: Map<String, String>,
         replanWithGemini: Boolean
-    ) {
+    ): String? {
         var resolvedPrompt = workflow.promptTemplate
         var resolvedStepsJson = workflow.stepsJson
         variableValues.forEach { (key, value) ->
             resolvedPrompt = resolvedPrompt.replace("{$key}", value)
             resolvedStepsJson = resolvedStepsJson.replace("{$key}", value)
         }
+        if (resolvedStepsJson.startsWith("ACC:") && !replanWithGemini) {
+            val macroSteps = AccessibilityWatchSerializer.fromJson(resolvedStepsJson.removePrefix("ACC:"))
+            if (macroSteps.isEmpty()) {
+                submitCommand(resolvedPrompt)
+                return null
+            }
+            val started = AccessibilityWatchBridge.startReplay(macroSteps)
+            return if (started) {
+                "Replaying ${macroSteps.size} recorded UI step(s)…"
+            } else {
+                "Enable Pocket Pilot Accessibility Service in Settings to replay UI macros."
+            }
+        }
         if (replanWithGemini) {
-            submitCommand(resolvedPrompt)
+            val promptToSend = if (resolvedStepsJson.startsWith("ACC:")) {
+                val macroSteps = AccessibilityWatchSerializer.fromJson(resolvedStepsJson.removePrefix("ACC:"))
+                if (macroSteps.isNotEmpty()) {
+                    "$resolvedPrompt\n\nRecorded UI steps:\n${AccessibilityWatchSerializer.formatForPrompt(macroSteps)}"
+                } else resolvedPrompt
+            } else resolvedPrompt
+            submitCommand(promptToSend)
+            return null
         } else {
             val steps = PilotStepSerializer.stepsFromJson(resolvedStepsJson)
                 .map { it.copy(status = StepExecutionStatus.PENDING, executionMessage = null) }
@@ -525,6 +557,7 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
                     )
                 )
             }
+            return null
         }
     }
 
@@ -651,6 +684,7 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
     // --- Watch & Learn Feature ---
     fun startWatchMode() {
         val initialClip = watchRecorder.readForegroundClipboard(getApplication())
+        AccessibilityWatchBridge.startWatching(clearExisting = true)
         _watchState.value = WatchSessionState(
             isRecording = true,
             startedAtMillis = System.currentTimeMillis(),
@@ -663,6 +697,7 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun stopWatchMode() {
+        AccessibilityWatchBridge.stopWatching()
         _watchState.value = _watchState.value.copy(
             isRecording = false,
             awaitingExternalReturnFor = null
@@ -670,12 +705,52 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun clearWatchTrace() {
+        AccessibilityWatchBridge.clearSteps()
         _watchState.value = _watchState.value.copy(
             events = emptyList(),
             screenshots = emptyList(),
             goalNote = "",
             awaitingExternalReturnFor = null
         )
+    }
+
+    fun removeAccessibilityStep(id: String) {
+        AccessibilityWatchBridge.removeStep(id)
+    }
+
+    fun replayAccessibilitySteps(): Boolean {
+        _watchState.value = _watchState.value.copy(isRecording = false, awaitingExternalReturnFor = null)
+        return AccessibilityWatchBridge.startReplay(AccessibilityWatchBridge.capturedSteps.value)
+    }
+
+    fun stopAccessibilityReplay() {
+        AccessibilityWatchBridge.stopReplay()
+    }
+
+    fun saveAccessibilityMacro(title: String): Boolean {
+        val steps = AccessibilityWatchBridge.capturedSteps.value
+        if (steps.isEmpty()) return false
+        val cleanTitle = title.trim().ifBlank { "Watched UI Macro (${steps.size} steps)" }
+        val promptSummary = _watchState.value.goalNote.trim().ifBlank {
+            "Replay watched sequence across ${steps.map { it.appLabel }.distinct().joinToString(", ")}"
+        }
+        val entity = SavedWorkflowEntity(
+            id = UUID.randomUUID().toString(),
+            title = cleanTitle,
+            category = "UI Macro",
+            iconName = "VISIBILITY",
+            promptTemplate = promptSummary,
+            stepsJson = "ACC:" + AccessibilityWatchSerializer.toJson(steps),
+            variablesCsv = "",
+            createdAtMillis = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            savedWorkflowDao.upsertWorkflow(entity)
+            if (_signedInUid.value != null) {
+                firestoreSync.upsertWorkflow(entity)
+            }
+        }
+        return true
     }
 
     fun toggleWatchClipboard() {
@@ -789,19 +864,22 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
 
     fun learnWorkflowFromWatch() {
         val cur = _watchState.value
-        if (cur.events.isEmpty() && cur.screenshots.isEmpty() && cur.goalNote.isBlank()) return
+        val accSteps = AccessibilityWatchBridge.capturedSteps.value
+        if (cur.events.isEmpty() && accSteps.isEmpty() && cur.screenshots.isEmpty() && cur.goalNote.isBlank()) return
         val demoPrompt = watchRecorder.formatDemonstrationPrompt(
             events = cur.events,
             goalNote = cur.goalNote,
-            screenshotCount = cur.screenshots.size
+            screenshotCount = cur.screenshots.size,
+            accessibilitySteps = accSteps
         )
         val goalLabel = cur.goalNote.ifBlank { "Learned Watch & Learn Routine" }
+        val totalCount = cur.events.size + accSteps.size
         lastFailedWatchPrompt = demoPrompt
         _guidedQueue.value = null
         lastStepOutput = null
 
         viewModelScope.launch {
-            _uiState.value = PilotUiState.Loading("Learning workflow from ${cur.events.size} observed steps…")
+            _uiState.value = PilotUiState.Loading("Learning workflow from $totalCount observed steps…")
             try {
                 val result = geminiRepository.learnFromDemonstration(
                     demonstrationPrompt = demoPrompt,
@@ -815,6 +893,7 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
                 chatHistory += content("user") { text(demoPrompt) }
                 chatHistory += content("model") { text(result.rawJson) }
 
+                AccessibilityWatchBridge.stopWatching()
                 _watchState.value = _watchState.value.copy(isRecording = false, awaitingExternalReturnFor = null)
                 lastFailedWatchPrompt = null
                 _uiState.value = PilotUiState.Success(result.plan)
