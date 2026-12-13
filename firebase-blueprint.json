@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "SyncedWorkflow": {
+      "title": "SyncedWorkflow",
+      "description": "User-saved reusable Pocket Pilot workflow synced across devices",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Workflow title"
+        },
+        "category": {
+          "type": "string",
+          "description": "Workflow category label"
+        },
+        "promptTemplate": {
+          "type": "string",
+          "description": "Prompt template optionally containing {variable} placeholders"
+        },
+        "stepsJson": {
+          "type": "string",
+          "description": "Serialized JSON array of workflow steps"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "title", "category", "promptTemplate", "stepsJson", "createdAt", "updatedAt"]
+    },
+    "SyncedTextNowLog": {
+      "title": "SyncedTextNowLog",
+      "description": "Manual TextNow point earning log entry",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "activityType": {
+          "type": "string",
+          "description": "Manual activity type (CHECK_IN, OFFER, REFERRAL, WEEKLY_GOAL)"
+        },
+        "pointsEarned": {
+          "type": "integer",
+          "description": "Manually logged points earned"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note"
+        },
+        "loggedDay": {
+          "type": "string",
+          "description": "YYYY-MM-DD local date string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "activityType", "pointsEarned", "loggedDay", "createdAt", "updatedAt"]
+    },
+    "SyncedMission": {
+      "title": "SyncedMission",
+      "description": "Executed or planned mission history entry",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Original user command"
+        },
+        "planTitle": {
+          "type": "string",
+          "description": "Generated plan title"
+        },
+        "sourceLabel": {
+          "type": "string",
+          "description": "Model or fallback source label"
+        },
+        "stepsJson": {
+          "type": "string",
+          "description": "Serialized JSON array of steps"
+        },
+        "latencyMs": {
+          "type": "integer",
+          "description": "Planning latency in milliseconds"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "prompt", "planTitle", "sourceLabel", "stepsJson", "latencyMs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/SyncedWorkflow" },
+      "description": "Per-user saved reusable workflows"
+    },
+    "/users/{userId}/textnowLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SyncedTextNowLog" },
+      "description": "Per-user manual TextNow point logs"
+    },
+    "/users/{userId}/missions/{missionId}": {
+      "schema": { "$ref": "#/entities/SyncedMission" },
+      "description": "Per-user mission history"
+    }
+  }
+}

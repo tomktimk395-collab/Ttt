@@ -1,0 +1,6 @@
+{
+  "name": "Pocket Pilot",
+  "description": "AI agent controller that plans and executes everyday Android device tasks via Gemini and system actions",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
