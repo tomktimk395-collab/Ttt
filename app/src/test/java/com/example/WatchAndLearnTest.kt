@@ -20,6 +20,7 @@ import com.example.watch.WatchObservedEvent
 import com.example.watch.WatchSessionRecorder
 import com.example.data.SavedWorkflowEntity
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -51,7 +52,16 @@ class WatchAndLearnTest {
         AccessibilityWatchBridge.clearSteps()
         val app = ApplicationProvider.getApplicationContext<Application>()
         if (FirebaseApp.getApps(app).isEmpty()) {
-            FirebaseApp.initializeApp(app)
+            if (FirebaseApp.initializeApp(app) == null) {
+                FirebaseApp.initializeApp(
+                    app,
+                    FirebaseOptions.Builder()
+                        .setApplicationId("1:100000000000:android:0000000000000000")
+                        .setApiKey("AIzaSyDummyKeyForRobolectricTestsOnly")
+                        .setProjectId("pocket-pilot-ci-test")
+                        .build()
+                )
+            }
         }
     }
 

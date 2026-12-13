@@ -14,6 +14,7 @@ import com.example.model.StepExecutionStatus
 import com.example.model.TextNowActivityType
 import com.example.viewmodel.PocketPilotViewModel
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -43,7 +44,16 @@ class PocketPilotViewModelTest {
         Dispatchers.setMain(testDispatcher)
         val app = ApplicationProvider.getApplicationContext<Application>()
         if (FirebaseApp.getApps(app).isEmpty()) {
-            FirebaseApp.initializeApp(app)
+            if (FirebaseApp.initializeApp(app) == null) {
+                FirebaseApp.initializeApp(
+                    app,
+                    FirebaseOptions.Builder()
+                        .setApplicationId("1:100000000000:android:0000000000000000")
+                        .setApiKey("AIzaSyDummyKeyForRobolectricTestsOnly")
+                        .setProjectId("pocket-pilot-ci-test")
+                        .build()
+                )
+            }
         }
     }
 

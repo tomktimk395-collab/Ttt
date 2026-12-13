@@ -1,9 +1,9 @@
 package com.example.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import androidx.annotation.Keep
-import com.example.R
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
@@ -107,18 +107,14 @@ data class SyncedMissionDoc(
     val updatedAt: Timestamp? = null
 )
 
-class FirestoreSyncRepository(private val db: FirebaseFirestore) {
+class FirestoreSyncRepository(private val db: FirebaseFirestore?) {
 
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
+    constructor(context: Context) : this(resolveFirestoreInstance(context))
 
-    private val auth = Firebase.auth
+    private val auth get() = runCatching { Firebase.auth }.getOrNull()
 
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        return auth?.currentUser?.uid
             ?: throw IllegalStateException("Google Sign-In required before accessing Cloud Sync.")
     }
 
@@ -127,13 +123,14 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     fun observeWorkflows(uid: String): Flow<List<SyncedWorkflowDoc>> = flow {
-        if (uid.isBlank() || auth.currentUser?.uid != uid) {
+        val firestore = db
+        if (firestore == null || uid.isBlank() || auth?.currentUser?.uid != uid) {
             emit(emptyList())
             return@flow
         }
         val path = "users/$uid/workflows"
         emitAll(
-            db.collection("users").document(uid).collection("workflows")
+            firestore.collection("users").document(uid).collection("workflows")
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(SyncedWorkflowDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -144,7 +141,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                    if (exceptionToLog != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -153,13 +150,14 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     fun observeTextNowLogs(uid: String): Flow<List<SyncedTextNowLogDoc>> = flow {
-        if (uid.isBlank() || auth.currentUser?.uid != uid) {
+        val firestore = db
+        if (firestore == null || uid.isBlank() || auth?.currentUser?.uid != uid) {
             emit(emptyList())
             return@flow
         }
         val path = "users/$uid/textnowLogs"
         emitAll(
-            db.collection("users").document(uid).collection("textnowLogs")
+            firestore.collection("users").document(uid).collection("textnowLogs")
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(SyncedTextNowLogDoc::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -170,7 +168,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                    if (exceptionToLog != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -179,8 +177,9 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun upsertWorkflow(workflow: SavedWorkflowEntity): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase Firestore is not configured."))
         val docId = sanitizeDocId(workflow.id)
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/workflows/$docId"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/workflows/$docId"
         return try {
             val uid = requireUserId()
             val title = workflow.title.trim().take(120)
@@ -190,7 +189,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
             require(title.isNotEmpty() && category.isNotEmpty() && promptTemplate.isNotEmpty() && stepsJson.length >= 2) {
                 "Invalid workflow payload bounds."
             }
-            val docRef = db.collection("users").document(uid).collection("workflows").document(docId)
+            val docRef = firestore.collection("users").document(uid).collection("workflows").document(docId)
             path = docRef.path
             val existing = docRef.get().await()
             if (existing.exists()) {
@@ -226,11 +225,12 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun deleteWorkflow(workflowId: String): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase Firestore is not configured."))
         val docId = sanitizeDocId(workflowId)
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/workflows/$docId"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/workflows/$docId"
         return try {
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid).collection("workflows").document(docId)
+            val docRef = firestore.collection("users").document(uid).collection("workflows").document(docId)
             path = docRef.path
             docRef.delete().await()
             Result.success(Unit)
@@ -243,8 +243,9 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun upsertTextNowLog(log: TextNowPointLogEntity): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase Firestore is not configured."))
         val docId = sanitizeDocId(log.id)
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/textnowLogs/$docId"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/textnowLogs/$docId"
         return try {
             val uid = requireUserId()
             val points = log.pointsEarned.coerceIn(1, 100000)
@@ -252,7 +253,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
             require(log.loggedDay.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) {
                 "Invalid loggedDay format."
             }
-            val docRef = db.collection("users").document(uid).collection("textnowLogs").document(docId)
+            val docRef = firestore.collection("users").document(uid).collection("textnowLogs").document(docId)
             path = docRef.path
             val payload = mutableMapOf<String, Any?>(
                 "userId" to uid,
@@ -274,8 +275,9 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun uploadMission(mission: MissionHistoryEntity): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase Firestore is not configured."))
         val docId = sanitizeDocId(mission.id)
-        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/missions/$docId"
+        var path = "users/${auth?.currentUser?.uid ?: "unauthenticated"}/missions/$docId"
         return try {
             val uid = requireUserId()
             val prompt = mission.prompt.trim().take(2000)
@@ -286,7 +288,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
             require(prompt.isNotEmpty() && planTitle.isNotEmpty() && stepsJson.length >= 2) {
                 "Invalid mission bounds."
             }
-            val docRef = db.collection("users").document(uid).collection("missions").document(docId)
+            val docRef = firestore.collection("users").document(uid).collection("missions").document(docId)
             path = docRef.path
             docRef.set(
                 mapOf(
@@ -306,6 +308,26 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
             Result.failure(e)
+        }
+    }
+
+    companion object {
+        @SuppressLint("DiscouragedApi")
+        private fun resolveFirestoreInstance(context: Context): FirebaseFirestore? {
+            val appCtx = context.applicationContext
+            return runCatching {
+                val resId = appCtx.resources.getIdentifier(
+                    "firestore_database_id",
+                    "string",
+                    appCtx.packageName
+                )
+                val dbId = if (resId != 0) appCtx.getString(resId) else ""
+                if (dbId.isNotBlank()) {
+                    FirebaseFirestore.getInstance(dbId)
+                } else {
+                    FirebaseFirestore.getInstance()
+                }
+            }.getOrNull()
         }
     }
 }

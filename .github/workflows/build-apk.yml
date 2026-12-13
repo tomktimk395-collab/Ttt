@@ -111,6 +111,10 @@ jobs:
             cp .env.example .env
           fi
 
+          if [ ! -f app/google-services.json ] && [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
+            printf '%s' "${{ secrets.GOOGLE_SERVICES_JSON }}" > app/google-services.json
+          fi
+
       - name: Run Unit & Robolectric Tests
         run: |
           ROBO_JAR="$ROBO_DIR/android-all-instrumented-16-robolectric-13921718-i7.jar"
