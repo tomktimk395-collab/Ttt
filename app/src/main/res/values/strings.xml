@@ -43,4 +43,6 @@
     <string name="watch_compliance_note">Accessibility Watch Mode records only while active and skips password fields</string>
     <string name="accessibility_service_label">Pocket Pilot Watch &amp; Learn</string>
     <string name="accessibility_service_description">Watches your taps, typed non-password text, and app switches while Watch Mode is active so Pocket Pilot can copy and replay repetitive workflows.</string>
+    <string name="btn_research">Research</string>
+    <string name="task_research_title">Task Researcher</string>
 </resources>

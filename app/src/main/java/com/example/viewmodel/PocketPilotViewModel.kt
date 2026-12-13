@@ -7,8 +7,12 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.actions.DeviceActionExecutor
+import com.example.ai.FirebaseTaskResearchBackend
 import com.example.ai.GeminiPilotRepository
 import com.example.ai.OfflineFallbackPlanner
+import com.example.ai.ResearchPhase
+import com.example.ai.TaskResearchEngine
+import com.example.ai.TaskResearchState
 import com.example.data.FirestoreSyncRepository
 import com.example.data.MissionHistoryEntity
 import com.example.data.NetworkMonitor
@@ -75,11 +79,17 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
     private val firestoreSync = FirestoreSyncRepository(application)
     private val ttsSpeaker = PilotTtsSpeaker(application)
     private val watchRecorder = WatchSessionRecorder()
+    private val taskResearchEngine = TaskResearchEngine(
+        context = application,
+        backend = FirebaseTaskResearchBackend(geminiRepository),
+        actionExecutor = actionExecutor
+    )
     private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val chatHistory = mutableListOf<Content>()
     private var lastStepOutput: String? = null
     private var cloudSyncJob: Job? = null
+    private var researchJob: Job? = null
     private var lastFailedWatchPrompt: String? = null
 
     private val _commandInput = MutableStateFlow("")
@@ -135,6 +145,9 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
     val isAccessibilityConnected: StateFlow<Boolean> = AccessibilityWatchBridge.isServiceConnected
     val accessibilitySteps: StateFlow<List<AccessibilityWatchStep>> = AccessibilityWatchBridge.capturedSteps
     val accessibilityReplayState: StateFlow<ReplayStatusState> = AccessibilityWatchBridge.replayState
+
+    private val _researchState = MutableStateFlow(TaskResearchState())
+    val researchState: StateFlow<TaskResearchState> = _researchState.asStateFlow()
 
     val savedWorkflows: StateFlow<List<SavedWorkflowEntity>> =
         savedWorkflowDao.observeSavedWorkflows()
@@ -973,9 +986,142 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    // --- Task Researcher (Web Research -> Attempt -> Re-Research & Rewrite Loop) ---
+    fun updateResearchTaskInput(text: String) {
+        _researchState.value = _researchState.value.copy(taskPrompt = text, errorMessage = null)
+    }
+
+    fun startTaskResearchLoop(taskOverride: String? = null, maxAttempts: Int = 3) {
+        val task = (taskOverride ?: _researchState.value.taskPrompt).trim()
+        if (task.isEmpty()) return
+
+        researchJob?.cancel()
+        _researchState.value = TaskResearchState(
+            taskPrompt = task,
+            isRunning = true,
+            phase = ResearchPhase.RESEARCHING,
+            currentAttempt = 1,
+            maxAttempts = maxAttempts.coerceIn(1, 5),
+            statusDetail = "Initializing Google Search web research…"
+        )
+
+        researchJob = viewModelScope.launch {
+            runResearchLoopInternal(
+                taskPrompt = task,
+                maxAttempts = maxAttempts,
+                initialFailureFeedback = null,
+                existingAttempts = emptyList()
+            )
+        }
+    }
+
+    fun reportResearchFailureAndRetry(failureFeedback: String, maxAdditionalAttempts: Int = 2) {
+        val current = _researchState.value
+        val task = current.taskPrompt.trim()
+        val reason = failureFeedback.trim()
+        if (task.isEmpty() || reason.isEmpty()) return
+
+        researchJob?.cancel()
+        researchJob = viewModelScope.launch {
+            runResearchLoopInternal(
+                taskPrompt = task,
+                maxAttempts = maxAdditionalAttempts,
+                initialFailureFeedback = reason,
+                existingAttempts = current.attempts
+            )
+        }
+    }
+
+    private suspend fun runResearchLoopInternal(
+        taskPrompt: String,
+        maxAttempts: Int,
+        initialFailureFeedback: String?,
+        existingAttempts: List<com.example.ai.ResearchAttemptRecord>
+    ) {
+        try {
+            val finalState = taskResearchEngine.runResearchUntilSuccess(
+                taskPrompt = taskPrompt,
+                maxAttempts = maxAttempts,
+                initialFailureFeedback = initialFailureFeedback,
+                existingAttempts = existingAttempts
+            ) { state ->
+                _researchState.value = state
+            }
+            val finalPlan = finalState.activePlan
+            if (finalPlan != null) {
+                updateTelemetrySuccess(finalPlan)
+                recordHistory(finalPlan)
+                if (finalState.phase == ResearchPhase.SUCCEEDED) {
+                    _uiState.value = PilotUiState.Success(finalPlan)
+                }
+            }
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Task Researcher timed out", e)
+            _researchState.value = _researchState.value.copy(
+                isRunning = false,
+                phase = ResearchPhase.FAILED,
+                errorMessage = "Research loop timed out reaching Gemini or Google Search. Tap Retry to continue."
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Task Researcher failed", e)
+            _researchState.value = _researchState.value.copy(
+                isRunning = false,
+                phase = ResearchPhase.FAILED,
+                errorMessage = e.localizedMessage ?: "Task Researcher failed."
+            )
+        }
+    }
+
+    fun stopTaskResearchLoop() {
+        researchJob?.cancel()
+        researchJob = null
+        _researchState.value = _researchState.value.copy(
+            isRunning = false,
+            statusDetail = "Paused by user."
+        )
+    }
+
+    fun clearResearchState() {
+        researchJob?.cancel()
+        researchJob = null
+        _researchState.value = TaskResearchState()
+    }
+
+    fun loadResearchedPlanToCockpit() {
+        val plan = _researchState.value.activePlan ?: return
+        _uiState.value = PilotUiState.Success(plan)
+    }
+
+    fun saveResearchedWorkflow(title: String = ""): Boolean {
+        val state = _researchState.value
+        val plan = state.activePlan ?: return false
+        val cleanTitle = title.trim().ifBlank { plan.planTitle }
+        val cleanPrompt = state.taskPrompt.trim().ifBlank { plan.userPrompt }
+        val entity = SavedWorkflowEntity(
+            id = UUID.randomUUID().toString(),
+            title = cleanTitle,
+            category = "Researched",
+            iconName = plan.steps.firstOrNull()?.actionType?.name ?: "WEB_SEARCH",
+            promptTemplate = cleanPrompt,
+            stepsJson = PilotStepSerializer.stepsToJson(plan.steps),
+            variablesCsv = PilotStepSerializer.extractPlaceholders(cleanPrompt).joinToString(","),
+            createdAtMillis = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            savedWorkflowDao.upsertWorkflow(entity)
+            if (_signedInUid.value != null) {
+                firestoreSync.upsertWorkflow(entity)
+            }
+        }
+        return true
+    }
+
     override fun onCleared() {
         super.onCleared()
         cloudSyncJob?.cancel()
+        researchJob?.cancel()
         networkMonitor.unregister()
         ttsSpeaker.shutdown()
     }

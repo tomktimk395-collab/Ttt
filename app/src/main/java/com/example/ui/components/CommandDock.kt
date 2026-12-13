@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,6 +68,7 @@ fun CommandDock(
     onPickImage: () -> Unit,
     onClearImage: () -> Unit,
     onOpenWatchAndLearn: () -> Unit,
+    onOpenTaskResearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val extraColors = LocalPilotExtraColors.current
@@ -189,7 +191,10 @@ fun CommandDock(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Surface(
                         onClick = onVoiceInput,
                         enabled = !isPlanning,
@@ -280,6 +285,35 @@ fun CommandDock(
                                 text = if (isWatchRecording) "Watching" else stringResource(R.string.btn_watch_learn),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isWatchRecording) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onOpenTaskResearch,
+                        enabled = !isPlanning,
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, extraColors.borderSubtle),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("task_research_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.TravelExplore,
+                                contentDescription = stringResource(R.string.task_research_title),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.btn_research),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }

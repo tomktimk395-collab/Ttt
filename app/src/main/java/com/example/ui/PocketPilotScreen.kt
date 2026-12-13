@@ -61,6 +61,7 @@ import com.example.ui.components.PlanResultSection
 import com.example.ui.components.QuickMissionsRow
 import com.example.ui.components.SaveWorkflowDialog
 import com.example.ui.components.SavedWorkflowsSection
+import com.example.ui.components.TaskResearchSheet
 import com.example.ui.components.TextNowTrackerCard
 import com.example.ui.components.TextNowWorkflowsSection
 import com.example.ui.components.VariableFillDialog
@@ -97,6 +98,7 @@ fun PocketPilotScreen(
     val isAccessibilityConnected by viewModel.isAccessibilityConnected.collectAsStateWithLifecycle()
     val accessibilitySteps by viewModel.accessibilitySteps.collectAsStateWithLifecycle()
     val accessibilityReplayState by viewModel.accessibilityReplayState.collectAsStateWithLifecycle()
+    val researchState by viewModel.researchState.collectAsStateWithLifecycle()
     val savedWorkflows by viewModel.savedWorkflows.collectAsStateWithLifecycle()
     val textNowLogs by viewModel.textNowLogs.collectAsStateWithLifecycle()
     val weeklyPointGoal by viewModel.weeklyPointGoal.collectAsStateWithLifecycle()
@@ -111,6 +113,7 @@ fun PocketPilotScreen(
 
     var showHistorySheet by rememberSaveable { mutableStateOf(false) }
     var showWatchSheet by rememberSaveable { mutableStateOf(false) }
+    var showResearchSheet by rememberSaveable { mutableStateOf(false) }
     var showCloudSyncSheet by rememberSaveable { mutableStateOf(false) }
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
     var showWeeklyGoalDialog by rememberSaveable { mutableStateOf(false) }
@@ -315,7 +318,13 @@ fun PocketPilotScreen(
                                         )
                                     },
                                     onClearImage = { viewModel.attachImage(null) },
-                                    onOpenWatchAndLearn = { showWatchSheet = true }
+                                    onOpenWatchAndLearn = { showWatchSheet = true },
+                                    onOpenTaskResearch = {
+                                        if (researchState.taskPrompt.isBlank() && commandInput.isNotBlank()) {
+                                            viewModel.updateResearchTaskInput(commandInput)
+                                        }
+                                        showResearchSheet = true
+                                    }
                                 )
                             }
                             item {
@@ -452,7 +461,13 @@ fun PocketPilotScreen(
                                     )
                                 },
                                 onClearImage = { viewModel.attachImage(null) },
-                                onOpenWatchAndLearn = { showWatchSheet = true }
+                                onOpenWatchAndLearn = { showWatchSheet = true },
+                                onOpenTaskResearch = {
+                                    if (researchState.taskPrompt.isBlank() && commandInput.isNotBlank()) {
+                                        viewModel.updateResearchTaskInput(commandInput)
+                                    }
+                                    showResearchSheet = true
+                                }
                             )
                         }
 
@@ -677,6 +692,29 @@ fun PocketPilotScreen(
                 viewModel.submitCommand(prompt)
             },
             onDismiss = { showWatchSheet = false }
+        )
+    }
+
+    if (showResearchSheet) {
+        TaskResearchSheet(
+            state = researchState,
+            onTaskInputChange = { viewModel.updateResearchTaskInput(it) },
+            onStartLoop = { maxAttempts -> viewModel.startTaskResearchLoop(maxAttempts = maxAttempts) },
+            onStopLoop = { viewModel.stopTaskResearchLoop() },
+            onReportFailureAndRetry = { feedback -> viewModel.reportResearchFailureAndRetry(feedback) },
+            onSaveWorkflow = { title ->
+                if (viewModel.saveResearchedWorkflow(title)) {
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Saved researched workflow \"$title\"")
+                    }
+                }
+            },
+            onLoadPlanToCockpit = {
+                viewModel.loadResearchedPlanToCockpit()
+                showResearchSheet = false
+            },
+            onClear = { viewModel.clearResearchState() },
+            onDismiss = { showResearchSheet = false }
         )
     }
 }
