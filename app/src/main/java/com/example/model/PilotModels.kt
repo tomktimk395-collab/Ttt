@@ -97,6 +97,7 @@ data class TelemetrySnapshot(
     val lastSource: String = "Not yet run",
     val lastTtftMs: Long = 0L,
     val lastTotalLatencyMs: Long = 0L,
+    val firebaseInitialized: Boolean = true,
     val appCheckConfigured: Boolean = true,
     val isOnline: Boolean = true,
     val installedCuratedAppsCount: Int = 0,

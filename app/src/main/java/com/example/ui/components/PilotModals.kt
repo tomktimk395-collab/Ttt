@@ -243,8 +243,13 @@ fun DiagnosticsBottomSheet(
             TelemetryRow("Time to First Token (TTFT)", "${telemetry.lastTtftMs} ms", extraColors)
             TelemetryRow("Total Planning Latency", "${telemetry.lastTotalLatencyMs} ms", extraColors)
             TelemetryRow(
+                "Firebase Config",
+                if (telemetry.firebaseInitialized) "Initialized" else "Missing google-services.json",
+                extraColors
+            )
+            TelemetryRow(
                 "App Check Status",
-                if (telemetry.appCheckConfigured) "Active (Play Integrity / Debug)" else "Unconfigured",
+                if (telemetry.appCheckConfigured) "Active (Play Integrity / Debug)" else "Inactive (No FirebaseApp)",
                 extraColors
             )
             TelemetryRow(

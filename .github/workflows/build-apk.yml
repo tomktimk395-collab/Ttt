@@ -111,8 +111,33 @@ jobs:
             cp .env.example .env
           fi
 
-          if [ ! -f app/google-services.json ] && [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
-            printf '%s' "${{ secrets.GOOGLE_SERVICES_JSON }}" > app/google-services.json
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
+              printf '%s' "${{ secrets.GOOGLE_SERVICES_JSON }}" > app/google-services.json
+            elif [ -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" ]; then
+              printf '%s' "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | tr -d '\r\n ' | base64 --decode > app/google-services.json
+            fi
+          fi
+
+          if [ ! -f app/google-services.json ] && [ -n "${{ secrets.FIREBASE_APP_ID }}" ] && [ -n "${{ secrets.FIREBASE_API_KEY }}" ] && [ -n "${{ secrets.FIREBASE_PROJECT_ID }}" ]; then
+            printf '%s\n' \
+              '<?xml version="1.0" encoding="utf-8"?>' \
+              '<resources>' \
+              "    <string name=\"google_api_key\" translatable=\"false\">${{ secrets.FIREBASE_API_KEY }}</string>" \
+              "    <string name=\"google_app_id\" translatable=\"false\">${{ secrets.FIREBASE_APP_ID }}</string>" \
+              "    <string name=\"project_id\" translatable=\"false\">${{ secrets.FIREBASE_PROJECT_ID }}</string>" \
+              "    <string name=\"gcm_defaultSenderId\" translatable=\"false\">${{ secrets.FIREBASE_GCM_SENDER_ID }}</string>" \
+              "    <string name=\"google_storage_bucket\" translatable=\"false\">${{ secrets.FIREBASE_STORAGE_BUCKET }}</string>" \
+              '</resources>' > app/src/main/res/values/firebase_secrets.xml
+          fi
+
+          if [ ! -f app/google-services.json ] && [ -z "${{ secrets.FIREBASE_APP_ID }}" ]; then
+            echo '::warning::app/google-services.json and GOOGLE_SERVICES_JSON secret are missing! Built APKs will fail FirebaseApp initialization unless you commit app/google-services.json or add the GOOGLE_SERVICES_JSON repository secret.'
+            {
+              echo '### Firebase Config Missing (google-services.json)'
+              echo 'This GitHub Actions run built without app/google-services.json or GOOGLE_SERVICES_JSON secret.'
+              echo 'Add GOOGLE_SERVICES_JSON in Repository Settings -> Secrets and variables -> Actions (paste app/google-services.json) and re-run so Gemini AI & Cloud Sync initialize in downloaded APKs.'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Run Unit & Robolectric Tests

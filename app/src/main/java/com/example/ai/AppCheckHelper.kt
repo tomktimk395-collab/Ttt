@@ -1,5 +1,6 @@
 package com.example.ai
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -16,11 +17,42 @@ private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
-fun configureAppCheck(context: Context, intent: Intent?) {
+const val MISSING_FIREBASE_CONFIG_MESSAGE =
+    "Firebase config (google-services.json) is missing from this APK build. If you built this APK on GitHub Actions, add the GOOGLE_SERVICES_JSON secret in Repository Settings -> Secrets -> Actions (with the contents of app/google-services.json) and rebuild, or export the APK directly from AI Studio. Tap Use Offline Fallback below to continue offline."
+
+fun isFirebaseInitialized(context: Context): Boolean {
+    return runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+}
+
+fun ensureFirebaseInitialized(context: Context, intent: Intent? = null): Boolean {
+    if (isFirebaseInitialized(context)) {
+        return true
+    }
+
+    val defaultApp = runCatching { FirebaseApp.initializeApp(context) }.getOrNull()
+    if (defaultApp != null) {
+        installAppCheckProvider(context, intent)
+        return true
+    }
+
+    Log.e(
+        TAG,
+        "Default FirebaseApp could not be initialized: google-services.json resources are missing from this build."
+    )
+    return false
+}
+
+fun configureAppCheck(context: Context, intent: Intent?): Boolean {
+    val initialized = ensureFirebaseInitialized(context, intent)
+    if (!initialized) return false
+    installAppCheckProvider(context, intent)
+    return true
+}
+
+@SuppressLint("DiscouragedApi")
+private fun installAppCheckProvider(context: Context, intent: Intent?) {
     try {
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
-        }
+        if (!isFirebaseInitialized(context)) return
 
         if (BuildConfig.DEBUG) {
             val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)

@@ -9,10 +9,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.actions.DeviceActionExecutor
 import com.example.ai.FirebaseTaskResearchBackend
 import com.example.ai.GeminiPilotRepository
+import com.example.ai.MISSING_FIREBASE_CONFIG_MESSAGE
 import com.example.ai.OfflineFallbackPlanner
 import com.example.ai.ResearchPhase
 import com.example.ai.TaskResearchEngine
 import com.example.ai.TaskResearchState
+import com.example.ai.ensureFirebaseInitialized
+import com.example.ai.isFirebaseInitialized
 import com.example.data.FirestoreSyncRepository
 import com.example.data.MissionHistoryEntity
 import com.example.data.NetworkMonitor
@@ -121,6 +124,8 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _telemetry = MutableStateFlow(
         TelemetrySnapshot(
+            firebaseInitialized = isFirebaseInitialized(application),
+            appCheckConfigured = isFirebaseInitialized(application),
             isOnline = networkMonitor.isOnline.value,
             installedCuratedAppsCount = actionExecutor.countInstalledCuratedApps()
         )
@@ -201,6 +206,17 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         lastStepOutput = null
 
         viewModelScope.launch {
+            if (!ensureFirebaseInitialized(getApplication())) {
+                syncFirebaseTelemetryStatus()
+                handleGeminiError(
+                    prompt = effectivePrompt,
+                    message = MISSING_FIREBASE_CONFIG_MESSAGE,
+                    canFallback = true,
+                    error = IllegalStateException("Default FirebaseApp is not initialized.")
+                )
+                return@launch
+            }
+            syncFirebaseTelemetryStatus()
             _uiState.value = PilotUiState.Loading(effectivePrompt)
             try {
                 val result = if (image != null) {
@@ -242,6 +258,17 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
 
         _guidedQueue.value = null
         viewModelScope.launch {
+            if (!ensureFirebaseInitialized(getApplication())) {
+                syncFirebaseTelemetryStatus()
+                handleGeminiError(
+                    prompt = clean,
+                    message = MISSING_FIREBASE_CONFIG_MESSAGE,
+                    canFallback = true,
+                    error = IllegalStateException("Default FirebaseApp is not initialized.")
+                )
+                return@launch
+            }
+            syncFirebaseTelemetryStatus()
             _uiState.value = PilotUiState.Loading(clean)
             try {
                 if (chatHistory.isEmpty()) {
@@ -619,6 +646,8 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
 
     // --- Cloud Sync Auth ---
     fun refreshAuthState() {
+        ensureFirebaseInitialized(getApplication())
+        syncFirebaseTelemetryStatus()
         val user = runCatching { Firebase.auth.currentUser }.getOrNull()
         val uid = user?.uid
         _signedInEmail.value = user?.email
@@ -892,6 +921,17 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         lastStepOutput = null
 
         viewModelScope.launch {
+            if (!ensureFirebaseInitialized(getApplication())) {
+                syncFirebaseTelemetryStatus()
+                handleGeminiError(
+                    prompt = demoPrompt,
+                    message = MISSING_FIREBASE_CONFIG_MESSAGE,
+                    canFallback = true,
+                    error = IllegalStateException("Default FirebaseApp is not initialized.")
+                )
+                return@launch
+            }
+            syncFirebaseTelemetryStatus()
             _uiState.value = PilotUiState.Loading("Learning workflow from $totalCount observed steps…")
             try {
                 val result = geminiRepository.learnFromDemonstration(
@@ -1032,12 +1072,30 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private fun syncFirebaseTelemetryStatus() {
+        val initialized = isFirebaseInitialized(getApplication())
+        _telemetry.value = _telemetry.value.copy(
+            firebaseInitialized = initialized,
+            appCheckConfigured = initialized
+        )
+    }
+
     private suspend fun runResearchLoopInternal(
         taskPrompt: String,
         maxAttempts: Int,
         initialFailureFeedback: String?,
         existingAttempts: List<com.example.ai.ResearchAttemptRecord>
     ) {
+        if (!ensureFirebaseInitialized(getApplication())) {
+            syncFirebaseTelemetryStatus()
+            _researchState.value = _researchState.value.copy(
+                isRunning = false,
+                phase = ResearchPhase.FAILED,
+                errorMessage = MISSING_FIREBASE_CONFIG_MESSAGE
+            )
+            return
+        }
+        syncFirebaseTelemetryStatus()
         try {
             val finalState = taskResearchEngine.runResearchUntilSuccess(
                 taskPrompt = taskPrompt,
