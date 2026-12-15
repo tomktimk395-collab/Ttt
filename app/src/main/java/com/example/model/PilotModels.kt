@@ -80,7 +80,8 @@ sealed interface PilotUiState {
         val prompt: String,
         val message: String,
         val canOfferOfflineFallback: Boolean,
-        val isMissingFirebaseConfig: Boolean = false
+        val isMissingFirebaseConfig: Boolean = false,
+        val isAppCheckError: Boolean = false
     ) : PilotUiState
 }
 
@@ -100,6 +101,8 @@ data class TelemetrySnapshot(
     val lastTotalLatencyMs: Long = 0L,
     val firebaseInitialized: Boolean = true,
     val appCheckConfigured: Boolean = true,
+    val appCheckDebugToken: String? = null,
+    val firebaseProjectId: String? = null,
     val isOnline: Boolean = true,
     val installedCuratedAppsCount: Int = 0,
     val lastError: String? = null

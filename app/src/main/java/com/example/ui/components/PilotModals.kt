@@ -210,6 +210,7 @@ fun CloudSyncBottomSheet(
 fun DiagnosticsBottomSheet(
     telemetry: TelemetrySnapshot,
     onOpenFirebaseConfig: () -> Unit = {},
+    onOpenAppCheckConfig: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val extraColors = LocalPilotExtraColors.current
@@ -253,6 +254,13 @@ fun DiagnosticsBottomSheet(
                 if (telemetry.appCheckConfigured) "Active (Play Integrity / Debug)" else "Inactive (No FirebaseApp)",
                 extraColors
             )
+            if (!telemetry.appCheckDebugToken.isNullOrBlank()) {
+                TelemetryRow(
+                    "App Check Debug Token",
+                    "${telemetry.appCheckDebugToken.take(8)}…${telemetry.appCheckDebugToken.takeLast(4)}",
+                    extraColors
+                )
+            }
             TelemetryRow(
                 "Network Connectivity",
                 if (telemetry.isOnline) "Online (Gemini Priority)" else "Offline",
@@ -274,6 +282,17 @@ fun DiagnosticsBottomSheet(
                         .testTag("diagnostics_configure_firebase_button")
                 ) {
                     Text("Configure Firebase (Paste google-services.json)")
+                }
+            } else if (!telemetry.appCheckDebugToken.isNullOrBlank()) {
+                OutlinedButton(
+                    onClick = onOpenAppCheckConfig,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("diagnostics_manage_appcheck_button")
+                ) {
+                    Text("Manage App Check Debug Token")
                 }
             }
 

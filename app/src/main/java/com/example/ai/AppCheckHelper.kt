@@ -11,6 +11,7 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 import org.json.JSONObject
+import java.util.UUID
 
 private const val TAG = "AppCheckInit"
 
@@ -218,6 +219,52 @@ fun configureAppCheck(context: Context, intent: Intent?): Boolean {
     return true
 }
 
+fun getFirebaseProjectId(context: Context): String? {
+    if (!isFirebaseInitialized(context)) return null
+    return runCatching { FirebaseApp.getInstance().options.projectId }
+        .getOrNull()
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+}
+
+fun getAppCheckDebugToken(context: Context): String? {
+    if (!BuildConfig.DEBUG || !isFirebaseInitialized(context)) return null
+    return runCatching {
+        val persistenceKey = FirebaseApp.getInstance().persistenceKey
+        val prefs = context.getSharedPreferences(
+            "$DEBUG_STORE_PREFIX$persistenceKey",
+            Context.MODE_PRIVATE
+        )
+        prefs.getString(DEBUG_SECRET_KEY, null)?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+}
+
+fun saveAppCheckDebugToken(context: Context, rawToken: String): Result<Unit> {
+    if (!BuildConfig.DEBUG) {
+        return Result.failure(IllegalStateException("App Check debug tokens only apply to debug builds."))
+    }
+    val cleanToken = rawToken.trim()
+    if (cleanToken.isEmpty() || cleanToken.length < 8) {
+        return Result.failure(IllegalArgumentException("Enter a valid Firebase App Check debug token UUID."))
+    }
+    if (!ensureFirebaseInitialized(context, installAppCheck = false)) {
+        return Result.failure(IllegalStateException("Firebase is not initialized yet. Configure google-services.json first."))
+    }
+    return runCatching {
+        val persistenceKey = FirebaseApp.getInstance().persistenceKey
+        val prefs = context.getSharedPreferences(
+            "$DEBUG_STORE_PREFIX$persistenceKey",
+            Context.MODE_PRIVATE
+        )
+        prefs.edit()
+            .putString(DEBUG_SECRET_KEY, cleanToken)
+            .commit()
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            DebugAppCheckProviderFactory.getInstance()
+        )
+    }
+}
+
 @SuppressLint("DiscouragedApi")
 private fun installAppCheckProvider(context: Context, intent: Intent?) {
     try {
@@ -225,20 +272,26 @@ private fun installAppCheckProvider(context: Context, intent: Intent?) {
 
         if (BuildConfig.DEBUG) {
             val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+            val persistenceKey = FirebaseApp.getInstance().persistenceKey
+            val prefs = context.getSharedPreferences(
+                "$DEBUG_STORE_PREFIX$persistenceKey",
+                Context.MODE_PRIVATE
+            )
 
             if (!debugToken.isNullOrEmpty()) {
-                val persistenceKey = FirebaseApp.getInstance().persistenceKey
-                val prefs = context.getSharedPreferences(
-                    "$DEBUG_STORE_PREFIX$persistenceKey",
-                    Context.MODE_PRIVATE
-                )
                 // Synchronous commit() is required before DebugAppCheckProviderFactory reads it.
                 prefs.edit()
                     .putString(DEBUG_SECRET_KEY, debugToken)
                     .commit()
                 Log.d(TAG, "App Check debug secret configured successfully.")
             } else {
-                Log.w(TAG, "No debug token found in Intent extra.")
+                val existing = prefs.getString(DEBUG_SECRET_KEY, null)?.trim().orEmpty()
+                if (existing.isEmpty()) {
+                    prefs.edit()
+                        .putString(DEBUG_SECRET_KEY, UUID.randomUUID().toString())
+                        .commit()
+                }
+                Log.w(TAG, "No debug token found in Intent extra; using persisted App Check debug secret.")
             }
 
             FirebaseAppCheck.getInstance().installAppCheckProviderFactory(

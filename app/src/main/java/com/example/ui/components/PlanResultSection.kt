@@ -112,6 +112,10 @@ fun PlanResultSection(
     onSpeakBriefing: (String) -> Unit,
     onStopSpeaking: () -> Unit,
     onConfigureFirebase: () -> Unit = {},
+    appCheckDebugToken: String? = null,
+    onCopyAppCheckToken: (String) -> Unit = {},
+    onOpenFirebaseConsole: () -> Unit = {},
+    onConfigureAppCheck: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var editingStep by remember { mutableStateOf<PilotActionStep?>(null) }
@@ -132,9 +136,13 @@ fun PlanResultSection(
             )
             is PilotUiState.Error -> GeminiErrorCard(
                 state = uiState,
+                appCheckDebugToken = appCheckDebugToken,
                 onRetryGemini = { onRetryGemini(uiState.prompt) },
                 onUseOfflineFallback = { onUseOfflineFallback(uiState.prompt) },
-                onConfigureFirebase = onConfigureFirebase
+                onConfigureFirebase = onConfigureFirebase,
+                onCopyAppCheckToken = onCopyAppCheckToken,
+                onOpenFirebaseConsole = onOpenFirebaseConsole,
+                onConfigureAppCheck = onConfigureAppCheck
             )
             is PilotUiState.Success -> {
                 val plan = uiState.plan
@@ -331,9 +339,13 @@ private fun PlanningProgressCard(
 @Composable
 private fun GeminiErrorCard(
     state: PilotUiState.Error,
+    appCheckDebugToken: String?,
     onRetryGemini: () -> Unit,
     onUseOfflineFallback: () -> Unit,
-    onConfigureFirebase: () -> Unit
+    onConfigureFirebase: () -> Unit,
+    onCopyAppCheckToken: (String) -> Unit,
+    onOpenFirebaseConsole: () -> Unit,
+    onConfigureAppCheck: () -> Unit
 ) {
     Surface(
         modifier = Modifier
@@ -364,6 +376,78 @@ private fun GeminiErrorCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onErrorContainer
             )
+            if (state.isAppCheckError) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Debug APK App Check Setup",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Sideloaded Debug APKs need this phone's App Check debug token registered once in Firebase Console -> App Check -> Apps -> Manage debug tokens.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!appCheckDebugToken.isNullOrBlank()) {
+                            Text(
+                                text = appCheckDebugToken,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onCopyAppCheckToken(appCheckDebugToken) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("error_copy_appcheck_token")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.ContentCopy,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Copy Token", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenFirebaseConsole,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("error_open_appcheck_console")
+                                ) {
+                                    Text("Add in Console", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                        TextButton(
+                            onClick = onConfigureAppCheck,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("error_set_appcheck_token")
+                        ) {
+                            Text("Paste Existing Debug Token Instead")
+                        }
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(14.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       build_release:
-        description: "Build signed release APK (requires RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD secrets)"
+        description: "Build signed release APK (auto-uses reCAPTCHA App Check; uses custom keystore secrets if configured)"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -208,7 +208,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
-      - name: Decode Release Keystore (if configured)
+      - name: Prepare Release Keystore (custom secret or debug-cert fallback)
         id: release_signing
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -217,20 +217,36 @@ jobs:
         run: |
           if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > my-upload-key.jks
+            echo "mode=custom" >> "$GITHUB_OUTPUT"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ -f debug.keystore ]; then
+            rm -f my-upload-key.jks
+            keytool -importkeystore -noprompt \
+              -srckeystore debug.keystore -srcstoretype PKCS12 -srcstorepass android -srcalias androiddebugkey -srckeypass android \
+              -destkeystore my-upload-key.jks -deststoretype PKCS12 -deststorepass android -destalias upload -destkeypass android
+            echo "mode=debug_cert" >> "$GITHUB_OUTPUT"
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
+            echo "mode=none" >> "$GITHUB_OUTPUT"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Signed Release APK
+      - name: Build Signed Release APK (reCAPTCHA App Check)
         if: >-
           steps.release_signing.outputs.ready == 'true' &&
-          (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.build_release == 'true' || github.event_name == 'push')
+          (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.build_release == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ "${{ steps.release_signing.outputs.mode }}" = "custom" ]; then
+            export STORE_PASSWORD="$SECRET_STORE_PASSWORD"
+            export KEY_PASSWORD="$SECRET_KEY_PASSWORD"
+          else
+            export STORE_PASSWORD="android"
+            export KEY_PASSWORD="android"
+          fi
           $GRADLE_CMD :app:assembleRelease \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             -Dorg.gradle.workers.max=2

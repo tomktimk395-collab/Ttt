@@ -627,3 +627,126 @@ fun FirebaseConfigDialog(
         }
     )
 }
+
+@Composable
+fun AppCheckDebugTokenDialog(
+    currentToken: String?,
+    projectId: String?,
+    onCopyCurrentToken: (String) -> Unit,
+    onOpenFirebaseConsole: (String?) -> Unit,
+    onSaveToken: (String) -> Result<Unit>,
+    onDismiss: () -> Unit
+) {
+    var tokenInput by remember(currentToken) { mutableStateOf(currentToken.orEmpty()) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("App Check Debug Token") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "1. Tap Copy Device Token below.\n2. Open Firebase Console -> App Check -> Apps -> Pocket Pilot -> Manage debug tokens -> Add debug token, and paste it.\n3. Or paste a token generated in Firebase Console below.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (!currentToken.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Current Device Token",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = currentToken,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = { onCopyCurrentToken(currentToken) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("copy_appcheck_token_button")
+                                ) {
+                                    Text("Copy Token", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = { onOpenFirebaseConsole(projectId) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("open_firebase_appcheck_console_button")
+                                ) {
+                                    Text("Firebase Console", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = tokenInput,
+                    onValueChange = {
+                        tokenInput = it
+                        errorMsg = null
+                    },
+                    label = { Text("Active Debug Token UUID") },
+                    placeholder = { Text("xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("appcheck_token_input")
+                )
+
+                if (!errorMsg.isNullOrBlank()) {
+                    Text(
+                        text = errorMsg.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSaveToken(tokenInput)
+                        .onSuccess { onDismiss() }
+                        .onFailure { err ->
+                            errorMsg = err.localizedMessage ?: "Invalid debug token."
+                        }
+                },
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("save_appcheck_token_button")
+            ) {
+                Text("Save & Retry")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Text("Close")
+            }
+        }
+    )
+}
+

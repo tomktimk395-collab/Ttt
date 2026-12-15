@@ -3,7 +3,9 @@ package com.example
 import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.example.ai.getAppCheckDebugToken
 import com.example.ai.parseGoogleServicesJson
+import com.example.ai.saveAppCheckDebugToken
 import com.example.data.MissionHistoryEntity
 import com.example.data.SavedWorkflowEntity
 import com.example.model.PilotActionStep
@@ -222,5 +224,35 @@ class PocketPilotViewModelTest {
         assertEquals("999888", parsed.gcmSenderId)
 
         assertTrue(parseGoogleServicesJson("{broken", "com.aistudio.pocketpilot.k7m3vx").isFailure)
+    }
+
+    @Test
+    fun `saveAppCheckDebugToken persists secret and parseGoogleServicesJson extracts web client id`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val customToken = "11111111-2222-3333-4444-555555555555"
+        val saveRes = saveAppCheckDebugToken(app, customToken)
+        assertTrue(saveRes.isSuccess)
+        assertEquals(customToken, getAppCheckDebugToken(app))
+        assertTrue(saveAppCheckDebugToken(app, "bad").isFailure)
+
+        val withOauth = """
+            {
+              "project_info": { "project_number": "999888", "project_id": "sample-pilot-proj" },
+              "client": [
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:999888:android:222222",
+                    "android_client_info": { "package_name": "com.aistudio.pocketpilot.k7m3vx" }
+                  },
+                  "oauth_client": [
+                    { "client_id": "999888-webclient.apps.googleusercontent.com", "client_type": 3 }
+                  ],
+                  "api_key": [{ "current_key": "target-test-val" }]
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = parseGoogleServicesJson(withOauth, "com.aistudio.pocketpilot.k7m3vx").getOrThrow()
+        assertEquals("999888-webclient.apps.googleusercontent.com", parsed.defaultWebClientId)
     }
 }

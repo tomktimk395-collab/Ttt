@@ -15,9 +15,12 @@ import com.example.ai.ResearchPhase
 import com.example.ai.TaskResearchEngine
 import com.example.ai.TaskResearchState
 import com.example.ai.ensureFirebaseInitialized
+import com.example.ai.getAppCheckDebugToken
+import com.example.ai.getFirebaseProjectId
 import com.example.ai.isFirebaseInitialized
 import com.example.ai.saveAndInitializeFirebaseFromJson
 import com.example.ai.saveAndInitializeFirebaseManual
+import com.example.ai.saveAppCheckDebugToken
 import com.example.data.FirestoreSyncRepository
 import com.example.data.MissionHistoryEntity
 import com.example.data.NetworkMonitor
@@ -128,6 +131,8 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         TelemetrySnapshot(
             firebaseInitialized = isFirebaseInitialized(application),
             appCheckConfigured = isFirebaseInitialized(application),
+            appCheckDebugToken = getAppCheckDebugToken(application),
+            firebaseProjectId = getFirebaseProjectId(application),
             isOnline = networkMonitor.isOnline.value,
             installedCuratedAppsCount = actionExecutor.countInstalledCuratedApps()
         )
@@ -245,11 +250,17 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
                 throw e
             } catch (e: Exception) {
                 val rawMessage = e.localizedMessage ?: "Failed to reach Gemini AI."
-                val isAppCheckOrAuthError = rawMessage.contains("app check", ignoreCase = true) ||
-                    rawMessage.contains("403", ignoreCase = true) ||
-                    rawMessage.contains("401", ignoreCase = true) ||
+                val isAppCheck = rawMessage.contains("app check", ignoreCase = true) ||
+                    rawMessage.contains("403", ignoreCase = true)
+                val isAuthOrBadRequest = rawMessage.contains("401", ignoreCase = true) ||
                     rawMessage.contains("400", ignoreCase = true)
-                handleGeminiError(effectivePrompt, rawMessage, !isAppCheckOrAuthError, e)
+                handleGeminiError(
+                    prompt = effectivePrompt,
+                    message = rawMessage,
+                    canFallback = !(isAppCheck || isAuthOrBadRequest),
+                    error = e,
+                    isAppCheckError = isAppCheck
+                )
             }
         }
     }
@@ -964,10 +975,16 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
             } catch (e: Exception) {
                 val msg = e.localizedMessage ?: "Failed to learn workflow with Gemini AI."
                 val isAppCheck = msg.contains("app check", ignoreCase = true) ||
-                    msg.contains("403", ignoreCase = true) ||
-                    msg.contains("401", ignoreCase = true) ||
+                    msg.contains("403", ignoreCase = true)
+                val isAuthOrBadRequest = msg.contains("401", ignoreCase = true) ||
                     msg.contains("400", ignoreCase = true)
-                handleGeminiError(demoPrompt, msg, !isAppCheck, e)
+                handleGeminiError(
+                    prompt = demoPrompt,
+                    message = msg,
+                    canFallback = !(isAppCheck || isAuthOrBadRequest),
+                    error = e,
+                    isAppCheckError = isAppCheck
+                )
             }
         }
     }
@@ -998,16 +1015,31 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
         message: String,
         canFallback: Boolean,
         error: Throwable,
-        isMissingFirebaseConfig: Boolean = false
+        isMissingFirebaseConfig: Boolean = false,
+        isAppCheckError: Boolean = false
     ) {
         Log.e(TAG, "Gemini planning failed: $message", error)
+        syncFirebaseTelemetryStatus()
         _telemetry.value = _telemetry.value.copy(lastError = message)
         _uiState.value = PilotUiState.Error(
             prompt = prompt,
             message = message,
             canOfferOfflineFallback = canFallback,
-            isMissingFirebaseConfig = isMissingFirebaseConfig
+            isMissingFirebaseConfig = isMissingFirebaseConfig,
+            isAppCheckError = isAppCheckError
         )
+    }
+
+    fun configureAppCheckDebugToken(rawToken: String): Result<Unit> {
+        val res = saveAppCheckDebugToken(getApplication(), rawToken)
+        syncFirebaseTelemetryStatus()
+        if (res.isSuccess) {
+            val pendingErr = _uiState.value as? PilotUiState.Error
+            if (pendingErr != null && pendingErr.isAppCheckError) {
+                submitCommand(pendingErr.prompt)
+            }
+        }
+        return res
     }
 
     fun configureFirebaseFromJson(rawJson: String): Result<Unit> {
@@ -1111,10 +1143,13 @@ class PocketPilotViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun syncFirebaseTelemetryStatus() {
-        val initialized = isFirebaseInitialized(getApplication())
+        val app = getApplication<Application>()
+        val initialized = isFirebaseInitialized(app)
         _telemetry.value = _telemetry.value.copy(
             firebaseInitialized = initialized,
-            appCheckConfigured = initialized
+            appCheckConfigured = initialized,
+            appCheckDebugToken = getAppCheckDebugToken(app),
+            firebaseProjectId = getFirebaseProjectId(app)
         )
     }
 

@@ -3,8 +3,12 @@ package com.example.ui
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,6 +55,7 @@ import com.example.data.attemptSilentGoogleSignIn
 import com.example.model.PilotPlan
 import com.example.model.PilotStepSerializer
 import com.example.model.PilotUiState
+import com.example.ui.components.AppCheckDebugTokenDialog
 import com.example.ui.components.CloudSyncBottomSheet
 import com.example.ui.components.CockpitTopBar
 import com.example.ui.components.CommandDock
@@ -120,6 +125,7 @@ fun PocketPilotScreen(
     var showDiagnosticsSheet by rememberSaveable { mutableStateOf(false) }
     var showManualDialog by rememberSaveable { mutableStateOf(false) }
     var showFirebaseConfigDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppCheckTokenDialog by rememberSaveable { mutableStateOf(false) }
     var showWeeklyGoalDialog by rememberSaveable { mutableStateOf(false) }
     var saveWorkflowTargetPlan by remember { mutableStateOf<PilotPlan?>(null) }
     var pendingVariableWorkflow by remember { mutableStateOf<Pair<SavedWorkflowEntity, Boolean>?>(null) }
@@ -129,6 +135,32 @@ fun PocketPilotScreen(
     val coroutineScope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val copyAppCheckToken: (String) -> Unit = { token ->
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("App Check Debug Token", token))
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar("Copied App Check debug token to clipboard.")
+        }
+    }
+
+    val openFirebaseAppCheckConsole: (String?) -> Unit = { projId ->
+        val url = if (!projId.isNullOrBlank()) {
+            "https://console.firebase.google.com/project/$projId/appcheck/apps"
+        } else {
+            "https://console.firebase.google.com/"
+        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar("No browser found to open Firebase Console.")
+            }
+        }
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -403,7 +435,11 @@ fun PocketPilotScreen(
                                     onSaveWorkflowClick = { plan -> saveWorkflowTargetPlan = plan },
                                     onSpeakBriefing = { txt -> viewModel.speakBriefing(txt) },
                                     onStopSpeaking = { viewModel.stopSpeaking() },
-                                    onConfigureFirebase = { showFirebaseConfigDialog = true }
+                                    onConfigureFirebase = { showFirebaseConfigDialog = true },
+                                    appCheckDebugToken = telemetry.appCheckDebugToken,
+                                    onCopyAppCheckToken = copyAppCheckToken,
+                                    onOpenFirebaseConsole = { openFirebaseAppCheckConsole(telemetry.firebaseProjectId) },
+                                    onConfigureAppCheck = { showAppCheckTokenDialog = true }
                                 )
                             }
                         }
@@ -543,7 +579,11 @@ fun PocketPilotScreen(
                                 onSaveWorkflowClick = { plan -> saveWorkflowTargetPlan = plan },
                                 onSpeakBriefing = { txt -> viewModel.speakBriefing(txt) },
                                 onStopSpeaking = { viewModel.stopSpeaking() },
-                                onConfigureFirebase = { showFirebaseConfigDialog = true }
+                                onConfigureFirebase = { showFirebaseConfigDialog = true },
+                                appCheckDebugToken = telemetry.appCheckDebugToken,
+                                onCopyAppCheckToken = copyAppCheckToken,
+                                onOpenFirebaseConsole = { openFirebaseAppCheckConsole(telemetry.firebaseProjectId) },
+                                onConfigureAppCheck = { showAppCheckTokenDialog = true }
                             )
                         }
                     }
@@ -585,6 +625,10 @@ fun PocketPilotScreen(
                 showDiagnosticsSheet = false
                 showFirebaseConfigDialog = true
             },
+            onOpenAppCheckConfig = {
+                showDiagnosticsSheet = false
+                showAppCheckTokenDialog = true
+            },
             onDismiss = { showDiagnosticsSheet = false }
         )
     }
@@ -594,6 +638,17 @@ fun PocketPilotScreen(
             onSaveJson = { rawJson -> viewModel.configureFirebaseFromJson(rawJson) },
             onSaveManual = { proj, appId, key -> viewModel.configureFirebaseManual(proj, appId, key) },
             onDismiss = { showFirebaseConfigDialog = false }
+        )
+    }
+
+    if (showAppCheckTokenDialog) {
+        AppCheckDebugTokenDialog(
+            currentToken = telemetry.appCheckDebugToken,
+            projectId = telemetry.firebaseProjectId,
+            onCopyCurrentToken = copyAppCheckToken,
+            onOpenFirebaseConsole = openFirebaseAppCheckConsole,
+            onSaveToken = { token -> viewModel.configureAppCheckDebugToken(token) },
+            onDismiss = { showAppCheckTokenDialog = false }
         )
     }
 
