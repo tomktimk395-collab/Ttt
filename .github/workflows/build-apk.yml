@@ -63,6 +63,47 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
+      - name: Configure CI Maven Central mirror init script
+        run: |
+          INIT_FILE="${RUNNER_TEMP:-/tmp}/ci-maven-mirror.gradle"
+          cat <<'EOF' > "$INIT_FILE"
+          gradle.settingsEvaluated { settings ->
+              def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+              def dropUpstream = System.getenv("CI_DROP_UPSTREAM_MAVEN") == "1"
+
+              def rewriteRepos = { handler ->
+                  def repos = new ArrayList(handler)
+                  def mirrorAdded = false
+                  handler.clear()
+                  repos.each { repo ->
+                      if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                          def urlStr = repo.url?.toString() ?: ""
+                          if (urlStr.contains("repo.maven.apache.org") || urlStr.contains("repo1.maven.org")) {
+                              if (!mirrorAdded) {
+                                  handler.maven {
+                                      name = "GoogleMavenCentralMirror"
+                                      url = uri(mirrorUrl)
+                                  }
+                                  mirrorAdded = true
+                              }
+                              if (!dropUpstream) {
+                                  handler.add(repo)
+                              }
+                          } else {
+                              handler.add(repo)
+                          }
+                      } else {
+                          handler.add(repo)
+                      }
+                  }
+              }
+
+              rewriteRepos(settings.pluginManagement.repositories)
+              rewriteRepos(settings.dependencyResolutionManagement.repositories)
+          }
+          EOF
+          echo "GRADLE_INIT_SCRIPT=$INIT_FILE" >> "$GITHUB_ENV"
+
       - name: Cache Robolectric runtime SDK jars
         uses: actions/cache@v4
         with:
@@ -191,15 +232,49 @@ jobs:
           if [ -s "$ROBO_JAR" ]; then
             export JAVA_TOOL_OPTIONS="-Drobolectric.offline=true -Drobolectric.dependency.dir=$ROBO_DIR"
           fi
-          $GRADLE_CMD :app:testDebugUnitTest \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2
+          for attempt in 1 2 3; do
+            if [ "$attempt" -eq 1 ]; then
+              export CI_DROP_UPSTREAM_MAVEN=0
+            else
+              export CI_DROP_UPSTREAM_MAVEN=1
+            fi
+            if $GRADLE_CMD :app:testDebugUnitTest \
+              --init-script "$GRADLE_INIT_SCRIPT" \
+              --no-configuration-cache \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Gradle test attempt $attempt failed; retrying in 15s (mirror-only mode)..."
+            $GRADLE_CMD --stop || true
+            sleep 15
+          done
 
       - name: Build Debug APK
         run: |
-          $GRADLE_CMD :app:assembleDebug \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2
+          for attempt in 1 2 3; do
+            if [ "$attempt" -eq 1 ]; then
+              export CI_DROP_UPSTREAM_MAVEN=0
+            else
+              export CI_DROP_UPSTREAM_MAVEN=1
+            fi
+            if $GRADLE_CMD :app:assembleDebug \
+              --init-script "$GRADLE_INIT_SCRIPT" \
+              --no-configuration-cache \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Gradle assembleDebug attempt $attempt failed; retrying in 15s (mirror-only mode)..."
+            $GRADLE_CMD --stop || true
+            sleep 15
+          done
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
@@ -247,17 +322,37 @@ jobs:
             export STORE_PASSWORD="android"
             export KEY_PASSWORD="android"
           fi
-          $GRADLE_CMD :app:assembleRelease \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
-            -Dorg.gradle.workers.max=2
+          for attempt in 1 2 3; do
+            if [ "$attempt" -eq 1 ]; then
+              export CI_DROP_UPSTREAM_MAVEN=0
+            else
+              export CI_DROP_UPSTREAM_MAVEN=1
+            fi
+            if $GRADLE_CMD :app:assembleRelease \
+              --init-script "$GRADLE_INIT_SCRIPT" \
+              --no-configuration-cache \
+              -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+              -Dorg.gradle.workers.max=2; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Gradle assembleRelease attempt $attempt failed; retrying in 15s (mirror-only mode)..."
+            $GRADLE_CMD --stop || true
+            sleep 15
+          done
 
       - name: Upload Signed Release APK Artifact
-        if: steps.release_signing.outputs.ready == 'true'
+        if: >-
+          steps.release_signing.outputs.ready == 'true' &&
+          (startsWith(github.ref, 'refs/tags/v') || github.event.inputs.build_release == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
         with:
           name: pocket-pilot-release-apk
           path: app/build/outputs/apk/release/*.apk
           retention-days: 30
+          if-no-files-found: warn
 
       - name: Clean Up Ephemeral Keystore
         if: always()
