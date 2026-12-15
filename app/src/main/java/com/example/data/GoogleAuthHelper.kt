@@ -10,6 +10,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.example.ai.getRuntimeDefaultWebClientId
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -39,10 +40,13 @@ private fun resolveDefaultWebClientId(context: Context): String? {
         "string",
         context.packageName
     )
-    if (resId == 0) return null
-    return runCatching { context.getString(resId) }
-        .getOrNull()
-        ?.takeIf { it.isNotBlank() }
+    if (resId != 0) {
+        val fromRes = runCatching { context.getString(resId) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+        if (fromRes != null) return fromRes
+    }
+    return getRuntimeDefaultWebClientId(context)
 }
 
 fun attemptSilentGoogleSignIn(

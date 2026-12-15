@@ -25,6 +25,7 @@ private const val KEY_APP_ID = "app_id"
 private const val KEY_API_KEY = "api_key"
 private const val KEY_SENDER_ID = "sender_id"
 private const val KEY_STORAGE_BUCKET = "storage_bucket"
+private const val KEY_WEB_CLIENT_ID = "web_client_id"
 
 const val MISSING_FIREBASE_CONFIG_MESSAGE =
     "Firebase config (google-services.json) is missing from this APK build. Tap Configure Firebase below to paste app/google-services.json right now, or tap Use Offline Fallback to continue offline. (For GitHub Actions builds, add GOOGLE_SERVICES_JSON to Repository Secrets.)"
@@ -34,11 +35,19 @@ data class ParsedFirebaseConfig(
     val applicationId: String,
     val apiKey: String,
     val gcmSenderId: String = "",
-    val storageBucket: String = ""
+    val storageBucket: String = "",
+    val defaultWebClientId: String = ""
 )
 
 fun isFirebaseInitialized(context: Context): Boolean {
     return runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+}
+
+fun getRuntimeDefaultWebClientId(context: Context): String? {
+    return context.getSharedPreferences(RUNTIME_PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_WEB_CLIENT_ID, null)
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
 }
 
 fun parseGoogleServicesJson(rawJson: String, targetPackageName: String): Result<ParsedFirebaseConfig> {
@@ -79,6 +88,18 @@ fun parseGoogleServicesJson(rawJson: String, targetPackageName: String): Result<
             ?.trim()
             .orEmpty()
 
+        var webClientId = ""
+        val oauthClients = matchedClient.optJSONArray("oauth_client")
+        if (oauthClients != null) {
+            for (i in 0 until oauthClients.length()) {
+                val entry = oauthClients.optJSONObject(i) ?: continue
+                if (entry.optInt("client_type") == 3) {
+                    webClientId = entry.optString("client_id").trim()
+                    if (webClientId.isNotEmpty()) break
+                }
+            }
+        }
+
         if (projectId.isEmpty() || appId.isEmpty() || apiKey.isEmpty()) {
             error("google-services.json is missing project_id, mobilesdk_app_id, or current_key.")
         }
@@ -88,7 +109,8 @@ fun parseGoogleServicesJson(rawJson: String, targetPackageName: String): Result<
             applicationId = appId,
             apiKey = apiKey,
             gcmSenderId = senderId,
-            storageBucket = storageBucket
+            storageBucket = storageBucket,
+            defaultWebClientId = webClientId
         )
     }
 }
@@ -103,7 +125,8 @@ fun saveAndInitializeFirebaseFromJson(context: Context, rawJson: String): Result
         appId = parsed.applicationId,
         apiKey = parsed.apiKey,
         senderId = parsed.gcmSenderId,
-        storageBucket = parsed.storageBucket
+        storageBucket = parsed.storageBucket,
+        defaultWebClientId = parsed.defaultWebClientId
     )
 }
 
@@ -113,7 +136,8 @@ fun saveAndInitializeFirebaseManual(
     appId: String,
     apiKey: String,
     senderId: String = "",
-    storageBucket: String = ""
+    storageBucket: String = "",
+    defaultWebClientId: String = ""
 ): Result<Unit> {
     val cleanProject = projectId.trim()
     val cleanAppId = appId.trim()
@@ -129,6 +153,7 @@ fun saveAndInitializeFirebaseManual(
         .putString(KEY_API_KEY, cleanKey)
         .putString(KEY_SENDER_ID, senderId.trim())
         .putString(KEY_STORAGE_BUCKET, storageBucket.trim())
+        .putString(KEY_WEB_CLIENT_ID, defaultWebClientId.trim())
         .commit()
 
     return if (ensureFirebaseInitialized(context)) {
@@ -138,14 +163,18 @@ fun saveAndInitializeFirebaseManual(
     }
 }
 
-fun ensureFirebaseInitialized(context: Context, intent: Intent? = null): Boolean {
+fun ensureFirebaseInitialized(
+    context: Context,
+    intent: Intent? = null,
+    installAppCheck: Boolean = true
+): Boolean {
     if (isFirebaseInitialized(context)) {
         return true
     }
 
     val defaultApp = runCatching { FirebaseApp.initializeApp(context) }.getOrNull()
     if (defaultApp != null) {
-        installAppCheckProvider(context, intent)
+        if (installAppCheck) installAppCheckProvider(context, intent)
         return true
     }
 
@@ -170,7 +199,7 @@ fun ensureFirebaseInitialized(context: Context, intent: Intent? = null): Boolean
             true
         }.getOrDefault(false)
         if (initialized) {
-            installAppCheckProvider(context, intent)
+            if (installAppCheck) installAppCheckProvider(context, intent)
             return true
         }
     }
@@ -183,7 +212,7 @@ fun ensureFirebaseInitialized(context: Context, intent: Intent? = null): Boolean
 }
 
 fun configureAppCheck(context: Context, intent: Intent?): Boolean {
-    val initialized = ensureFirebaseInitialized(context, intent)
+    val initialized = ensureFirebaseInitialized(context, intent, installAppCheck = false)
     if (!initialized) return false
     installAppCheckProvider(context, intent)
     return true
